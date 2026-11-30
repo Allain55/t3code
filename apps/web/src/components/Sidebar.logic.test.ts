@@ -43,6 +43,7 @@ import {
   sidebarFolderExpansionKeys,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
+import { m } from "../i18n/messages";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   activeThreadSortKey,
@@ -545,6 +546,25 @@ describe("resolveThreadStatusPill", () => {
         resolveThreadStatusPill({ thread: online }),
       );
     }
+  });
+
+  it("shows a finished thread's working side chats until the thread needs the user", () => {
+    const finished = {
+      ...baseThread,
+      interactionMode: "default" as const,
+      runtime: null,
+      workingSideChats: { count: 2, startedAt: null },
+    };
+    expect(resolveSidebarThreadStatus(finished)).toBe("ready");
+    const pill = resolveThreadStatusPill({ thread: finished });
+    expect(pill?.pulse).toBe(true);
+    expect(m(pill!.label)).toBe("2 side chats");
+    expect(
+      resolveThreadStatusPill({ thread: { ...finished, hasPendingUserInput: true } })?.label,
+    ).toBe("Awaiting Input");
+    expect(
+      resolveThreadStatusPill({ thread: { ...finished, runtime: baseThread.runtime } })?.label,
+    ).toBe("Working");
   });
 
   it("shows an active thread wait without a pulse and resumes Working when it ends", () => {
@@ -1850,6 +1870,13 @@ describe("resolveSidebarFolderDot", () => {
     expect(resolveSidebarFolderDot([idle, working])).toBe("working");
     expect(resolveSidebarFolderDot([working, unread])).toBe("unread");
     expect(resolveSidebarFolderDot([unread, limited])).toBe("attention");
+
+    // Working side chats take Done's place, as on the row.
+    const workingSideChats = { count: 1, startedAt: null };
+    expect(resolveSidebarFolderDot([idle, { ...idle, workingSideChats }])).toBe("working");
+    expect(resolveSidebarFolderDot([{ ...unread, workingSideChats }])).toBe("working");
+    expect(resolveSidebarFolderDot([{ ...idle, workingSideChats }, unread])).toBe("unread");
+    expect(resolveSidebarFolderDot([{ ...limited, workingSideChats }])).toBe("attention");
   });
 });
 

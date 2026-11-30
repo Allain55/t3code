@@ -52,6 +52,7 @@ import {
   FolderGit2Icon,
   GitBranchIcon,
   MessageCircleQuestionIcon,
+  MessagesSquareIcon,
   PinIcon,
   PinOffIcon,
   ShieldQuestionIcon,
@@ -107,6 +108,7 @@ import {
   resolveThreadLastVisitedAt,
   shouldRecedeSidebarThread,
   resolveWorkingStartedAt,
+  SIDE_CHAT_STATUS_CLASS_NAME,
   useRetainedValue,
   withoutRemovedCheckout,
   useSidebarRowSubscriptionLease,
@@ -686,11 +688,23 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertIcon,
   done: CircleCheckIcon,
   woke: AlarmClockIcon,
+  sideChat: MessagesSquareIcon,
 } as const;
+
+// Side chats pulse in steps (status-pulse), so the row tells them from its own Working.
+const SIDE_CHAT_ICON_CLASS_NAME = "shrink-0 motion-safe:animate-status-pulse";
 
 function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
-  return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+  return (
+    <Icon
+      aria-hidden
+      className={cn(
+        props.icon === "sideChat" ? SIDE_CHAT_ICON_CLASS_NAME : "shrink-0",
+        props.className,
+      )}
+    />
+  );
 }
 
 type SidebarThreadRowProps = {
@@ -989,13 +1003,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         icon: "woke" as const,
                         className: "text-warning-foreground",
                       }
-                    : isUnread
+                    : thread.workingSideChats !== undefined
                       ? {
-                          label: gt("Done", { $context: "thread status" }),
-                          icon: "done" as const,
-                          className: "text-success-foreground",
+                          label: gt("{count, plural, =1 {Side chat} other {{count} side chats}}", {
+                            count: thread.workingSideChats.count,
+                          }),
+                          icon: "sideChat" as const,
+                          className: SIDE_CHAT_STATUS_CLASS_NAME,
                         }
-                      : null;
+                      : isUnread
+                        ? {
+                            label: gt("Done", { $context: "thread status" }),
+                            icon: "done" as const,
+                            className: "text-success-foreground",
+                          }
+                        : null;
   const topStatus =
     status === "connecting" || status === "reconnecting" || status === "offline"
       ? {
@@ -1010,6 +1032,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       : runStatus;
   const isWokeStatus = topStatus?.icon === "woke";
+  // Side chats working beside the row's own status show after it; Woke is a button, so they wait.
+  const sideChatsBesideStatus =
+    thread.workingSideChats !== undefined &&
+    topStatus !== null &&
+    topStatus.icon !== "sideChat" &&
+    topStatus.icon !== "woke"
+      ? {
+          count: thread.workingSideChats.count,
+          label: gt(
+            "{count, plural, one {{count} side chat working} other {{count} side chats working}}",
+            { count: thread.workingSideChats.count },
+          ),
+        }
+      : null;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1240,7 +1276,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt("Pending") : (topStatus?.label ?? null),
+    statusLabel: pendingSync
+      ? gt("Pending")
+      : topStatus === null
+        ? null
+        : [topStatus.label, sideChatsBesideStatus?.label].filter(Boolean).join(", "),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1544,6 +1584,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {runningSubagents}
       </SharedTooltipTrigger>
     ) : null;
+  const sideChatsBadge =
+    sideChatsBesideStatus === null ? null : (
+      <span
+        role="img"
+        aria-label={sideChatsBesideStatus.label}
+        className={cn("ml-0.5 inline-flex items-center gap-0.5", SIDE_CHAT_STATUS_CLASS_NAME)}
+      >
+        <MessagesSquareIcon aria-hidden className={cn(SIDE_CHAT_ICON_CLASS_NAME, "size-3.5")} />
+        {sideChatsBesideStatus.count}
+      </span>
+    );
   // The status takes the time's place, wherever the layout puts the time.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
@@ -1597,7 +1648,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               startedAt={thread.latestRun?.completedAt ?? null}
             />
           </span>
+        ) : topStatus.icon === "sideChat" ? (
+          <span aria-hidden>
+            <WorkingDuration
+              environmentId={thread.environmentId}
+              startedAt={thread.workingSideChats?.startedAt ?? null}
+            />
+          </span>
         ) : null}
+        {sideChatsBadge}
       </span>
     )
   ) : null;
@@ -1908,6 +1967,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     >
                       <TopStatusIcon icon={topStatus.icon} className="size-3" />
                       {topStatus.label}
+                      {sideChatsBadge}
                     </span>
                   ) : (
                     <span className="text-xs">

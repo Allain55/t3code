@@ -267,6 +267,36 @@ describe("createInboxReturnTracker", () => {
   });
 });
 
+describe("isThreadWorking", () => {
+  const sideChats = { count: 1, startedAt: "2026-06-01T00:00:00.000Z" };
+
+  it("counts a thread whose side chat works, unless the thread needs the user", () => {
+    const idle = thread("a", false);
+    expect(isThreadWorking(idle)).toBe(false);
+    expect(isThreadWorking({ ...idle, workingSideChats: sideChats })).toBe(true);
+    expect(
+      isThreadWorking({ ...idle, workingSideChats: sideChats, hasPendingUserInput: true }),
+    ).toBe(false);
+    expect(
+      isThreadWorking({ ...idle, workingSideChats: sideChats, pendingSubagentRequest: "approval" }),
+    ).toBe(false);
+    const planReady = {
+      ...idle,
+      interactionMode: "plan" as const,
+      hasActionableProposedPlan: true,
+      latestRun: {
+        runId: RunId.make("plan"),
+        status: "completed" as const,
+        requestedAt: "2026-06-01T00:00:00.000Z",
+        startedAt: "2026-06-01T00:00:00.000Z",
+        completedAt: "2026-06-01T00:01:00.000Z",
+        assistantMessageId: null,
+      },
+    };
+    expect(isThreadWorking({ ...planReady, workingSideChats: sideChats })).toBe(false);
+  });
+});
+
 describe("sortWorkingThreadsBySend", () => {
   it("orders by the last message the user sent, not by later runs", () => {
     const sentFirst = {

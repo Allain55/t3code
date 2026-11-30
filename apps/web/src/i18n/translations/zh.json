@@ -13302,5 +13302,7 @@
   "0fb3ad4c363aa4c1": "会话颜色",
   "da0ac603ffadb3f3": "默认颜色",
   "1015e6f57e900836": "字母",
-  "6e2bc642c17e5d14": "移除图标"
+  "6e2bc642c17e5d14": "移除图标",
+  "ab432c8d86c2c95c": "{count, plural, =1 {侧聊} other {{count} 个侧聊}}",
+  "12af6bb71fe912b1": "{count, plural, other {{count} 个侧聊正在工作}}"
 }

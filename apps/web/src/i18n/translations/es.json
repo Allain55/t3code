@@ -13283,5 +13283,7 @@
   "0fb3ad4c363aa4c1": "Color del hilo",
   "da0ac603ffadb3f3": "Color predeterminado",
   "1015e6f57e900836": "Letras",
-  "6e2bc642c17e5d14": "Quitar icono"
+  "6e2bc642c17e5d14": "Quitar icono",
+  "ab432c8d86c2c95c": "{count, plural, =1 {Chat lateral} other {{count} chats laterales}}",
+  "12af6bb71fe912b1": "{count, plural, one {{count} chat lateral trabajando} other {{count} chats laterales trabajando}}"
 }

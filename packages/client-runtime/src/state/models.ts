@@ -212,6 +212,8 @@ export interface EnvironmentThreadShell {
   readonly hasPendingUserInput: boolean;
   readonly pendingUserInputAt?: string | null;
   readonly pendingSubagentRequest?: PendingSubagentRequest | null;
+  /** Side chats working for this thread; thread lists hide them, so their parent shows it. */
+  readonly workingSideChats?: WorkingSideChats;
   /** Guest messages waiting for the owner to send or dismiss. */
   readonly pendingGuestMessageCount?: number;
   readonly hasActionableProposedPlan: boolean;
@@ -310,6 +312,12 @@ export function scopeProject(
 }
 
 export type PendingSubagentRequest = "approval" | "user_input";
+
+export interface WorkingSideChats {
+  readonly count: number;
+  /** When the longest-working one started, for the elapsed time. */
+  readonly startedAt: string | null;
+}
 
 export function presentThreadShell(
   environmentId: EnvironmentId,

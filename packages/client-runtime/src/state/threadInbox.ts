@@ -12,12 +12,12 @@ type WorkingThreadInput = Pick<
   | "interactionMode"
   | "latestRun"
   | "runtime"
+  | "workingSideChats"
 >;
 
 export function isThreadWorking(thread: WorkingThreadInput): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
-  if (!threadRuntimeIsActive(thread.runtime) && thread.runtime?.status !== "idle") return false;
   const run = thread.latestRun;
   const runSettled =
     run !== null &&
@@ -27,7 +27,14 @@ export function isThreadWorking(thread: WorkingThreadInput): boolean {
     run.status !== "running" &&
     run.status !== "waiting" &&
     thread.runtime?.activeRunId !== run.runId;
-  return !(thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled);
+  if (thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled) {
+    return false;
+  }
+  return (
+    threadRuntimeIsActive(thread.runtime) ||
+    thread.runtime?.status === "idle" ||
+    thread.workingSideChats !== undefined
+  );
 }
 
 /**

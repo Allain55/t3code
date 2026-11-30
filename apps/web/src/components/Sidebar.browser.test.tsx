@@ -273,6 +273,67 @@ describe("sidebar numbered jumps", () => {
   });
 });
 
+describe("sidebar side chats", () => {
+  it("shows a thread's working side chats and keeps the thread under Working", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: true });
+    const web = project("web");
+    vi.mocked(useProjects).mockReturnValue([web]);
+    const startedAt = "2026-01-01T00:00:00.000Z";
+    const finished = { ...threadShell(web.id, 0), workingSideChats: { count: 1, startedAt } };
+    const running = {
+      ...threadShell(web.id, 1),
+      runtime: {
+        status: "running" as const,
+        activeRunId: null,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerName: "Codex",
+        lastError: null,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+      workingSideChats: { count: 2, startedAt },
+    };
+    const quiet = threadShell(web.id, 2);
+    vi.mocked(useQuietThreadShells).mockReturnValue([finished, running, quiet]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: null,
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn(),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("Thread 2").first()).toBeInTheDocument();
+    // The thread whose own run finished stays under Working with the one still running.
+    const shelf = screen.getByRole("button", { name: /^Working\s*2$/ });
+    if (shelf.element().getAttribute("aria-expanded") !== "true") await userEvent.click(shelf);
+    const row = (thread: EnvironmentThreadShell) =>
+      screen.container.querySelector<HTMLElement>(`[data-thread-item$="${thread.id}"]`)!;
+    await vi.waitFor(() => expect(row(finished)).not.toBeNull());
+
+    // A finished thread shows its side chat in its status's place, with a pulsing icon.
+    expect(row(finished).textContent).toContain("Side chat");
+    expect(row(finished).textContent).not.toContain("Working");
+    expect(row(finished).querySelector(".motion-safe\\:animate-status-pulse")).not.toBeNull();
+    // A running thread keeps Working and shows its side chats beside it.
+    expect(row(running).textContent).toContain("Working");
+    expect(
+      row(running).querySelector('[role="img"][aria-label="2 side chats working"]'),
+    ).not.toBeNull();
+    expect(row(quiet).textContent).not.toContain("Side chat");
+  });
+});
+
 function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShell {
   return makeThreadFixture({
     environmentId: EnvironmentId.make("local"),

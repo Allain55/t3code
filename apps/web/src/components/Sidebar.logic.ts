@@ -700,6 +700,7 @@ type ThreadStatusInput = Pick<
   | "latestRun"
   | "runtime"
   | "connectionPhase"
+  | "workingSideChats"
 > & {
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
@@ -1091,12 +1092,20 @@ export function resolveSidebarFolderDot(
     return "attention";
   }
   if (statuses.has("failed")) return "failed";
-  // Rows show Done only for ready threads, so the dot follows the same rule.
-  const hasUnread = threads.some(
-    (thread) => resolveSidebarRowStatus(thread) === "ready" && hasUnseenCompletion(thread),
-  );
-  if (hasUnread) return "unread";
-  if (statuses.has("working") || statuses.has("preparing")) return "working";
+  // Rows show Done only for ready threads without working side chats; the dot follows them.
+  const ready = threads.filter((thread) => resolveSidebarRowStatus(thread) === "ready");
+  if (
+    ready.some((thread) => thread.workingSideChats === undefined && hasUnseenCompletion(thread))
+  ) {
+    return "unread";
+  }
+  if (
+    statuses.has("working") ||
+    statuses.has("preparing") ||
+    ready.some((thread) => thread.workingSideChats !== undefined)
+  ) {
+    return "working";
+  }
   return null;
 }
 
@@ -1279,6 +1288,9 @@ export function resolveWorkingStartedAt(
   return resolveThreadWorkingStartedAt(thread);
 }
 
+/** Working side chats' colour: apart from Working's blue and Input's indigo. */
+export const SIDE_CHAT_STATUS_CLASS_NAME = "text-teal-700 dark:text-teal-300";
+
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
 }): ThreadStatusPill | null {
@@ -1382,6 +1394,17 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-violet-600 dark:text-violet-300/90",
       dotClass: "bg-violet-500 dark:bg-violet-300/90",
       pulse: false,
+    };
+  }
+
+  if (thread.workingSideChats !== undefined) {
+    return {
+      label: msg("{count, plural, =1 {Side chat} other {{count} side chats}}", {
+        count: thread.workingSideChats.count,
+      }),
+      colorClass: SIDE_CHAT_STATUS_CLASS_NAME,
+      dotClass: "bg-teal-500 dark:bg-teal-300/90",
+      pulse: true,
     };
   }
 
