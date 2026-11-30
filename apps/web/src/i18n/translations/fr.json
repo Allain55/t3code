@@ -23885,5 +23885,18 @@
   "764401b752ff9b17": "Couleur par défaut",
   "aa0df4eab06f5182": "Lettres",
   "3c16eb58fc7d5272": "Personnaliser le fil",
-  "3ff5bdeee066ecd3": "Personnaliser le fil…"
+  "3ff5bdeee066ecd3": "Personnaliser le fil…",
+  "edf186ac91a75596": [
+    ["count", "plural", { "=1": "Discussion annexe", "other": [["count"], " discussions annexes"] }]
+  ],
+  "a8d5e2f78fb83a97": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " discussion annexe en cours"],
+        "other": [["count"], " discussions annexes en cours"]
+      }
+    ]
+  ]
 }

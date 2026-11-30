@@ -23469,5 +23469,15 @@
   "764401b752ff9b17": "Default color",
   "aa0df4eab06f5182": "Letters",
   "3c16eb58fc7d5272": "Customize thread",
-  "3ff5bdeee066ecd3": "Customize thread…"
+  "3ff5bdeee066ecd3": "Customize thread…",
+  "edf186ac91a75596": [
+    ["count", "plural", { "=1": "Side chat", "other": [["count"], " side chats"] }]
+  ],
+  "a8d5e2f78fb83a97": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " side chat working"], "other": [["count"], " side chats working"] }
+    ]
+  ]
 }

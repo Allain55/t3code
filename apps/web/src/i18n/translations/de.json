@@ -23848,5 +23848,15 @@
   "764401b752ff9b17": "Standardfarbe",
   "aa0df4eab06f5182": "Buchstaben",
   "3c16eb58fc7d5272": "Thread anpassen",
-  "3ff5bdeee066ecd3": "Thread anpassen…"
+  "3ff5bdeee066ecd3": "Thread anpassen…",
+  "edf186ac91a75596": [
+    ["count", "plural", { "=1": "Nebenchat", "other": [["count"], " Nebenchats"] }]
+  ],
+  "a8d5e2f78fb83a97": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Nebenchat arbeitet"], "other": [["count"], " Nebenchats arbeiten"] }
+    ]
+  ]
 }

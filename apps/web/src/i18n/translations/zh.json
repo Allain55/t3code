@@ -22134,5 +22134,7 @@
   "764401b752ff9b17": "默认颜色",
   "aa0df4eab06f5182": "字母",
   "3c16eb58fc7d5272": "自定义会话",
-  "3ff5bdeee066ecd3": "自定义会话…"
+  "3ff5bdeee066ecd3": "自定义会话…",
+  "edf186ac91a75596": [["count", "plural", { "=1": "侧聊", "other": [["count"], " 个侧聊"] }]],
+  "a8d5e2f78fb83a97": [["count", "plural", { "other": [["count"], " 个侧聊正在工作"] }]]
 }

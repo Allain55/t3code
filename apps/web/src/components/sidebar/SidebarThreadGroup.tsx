@@ -4,6 +4,7 @@ import {
   threadGroupPullRequestCount,
   threadGroups,
 } from "@t3tools/client-runtime/state/thread-groups";
+import { showsWorkingSideChats } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   canSnooze,
   hasQueuedTurnStart,
@@ -98,14 +99,22 @@ const HEADING_STATUS_RANK: Partial<Record<ThreadListStatus, number>> = {
   waiting: 5,
 };
 const UNREAD_DONE_RANK = 6;
+// A ready row with working side chats shows them in Done's place (showsWorkingSideChats); the
+// heading ranks them with working, as the folder dot does.
+const SIDE_CHATS_RANK = 4;
 
 /** The status of the member whose row status is most urgent, or null when none has one. */
 function resolveHeadingStatus(
   members: readonly Thread[],
   localLastVisitedAtById: Readonly<Record<string, string>>,
 ) {
-  let best: { status: ThreadListStatus; unread: boolean; goal: boolean; rank: number } | null =
-    null;
+  let best: {
+    status: ThreadListStatus;
+    unread: boolean;
+    goal: boolean;
+    sideChats: number | undefined;
+    rank: number;
+  } | null = null;
   for (const thread of members) {
     const lastVisitedAt = resolveThreadLastVisitedAt(
       thread.lastVisitedAt,
@@ -113,11 +122,19 @@ function resolveHeadingStatus(
     );
     const row = { ...thread, lastVisitedAt };
     const status = resolveThreadListRowStatus(row);
-    const unread = status === "ready" && hasUnseenCompletion(row);
+    const sideChats =
+      status === "ready" && showsWorkingSideChats(row) ? row.workingSideChats.count : undefined;
+    const unread = status === "ready" && sideChats === undefined && hasUnseenCompletion(row);
     const rank =
-      status === "ready" ? (unread ? UNREAD_DONE_RANK : undefined) : HEADING_STATUS_RANK[status];
+      status === "ready"
+        ? sideChats !== undefined
+          ? SIDE_CHATS_RANK
+          : unread
+            ? UNREAD_DONE_RANK
+            : undefined
+        : HEADING_STATUS_RANK[status];
     if (rank !== undefined && (best === null || rank < best.rank)) {
-      best = { status, unread, goal: thread.goal?.status === "active", rank };
+      best = { status, unread, goal: thread.goal?.status === "active", sideChats, rank };
     }
   }
   return best;

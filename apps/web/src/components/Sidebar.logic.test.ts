@@ -33,10 +33,12 @@ import {
   type SidebarListMarker,
   type SidebarSection,
   resolveSidebarDropVerb,
+  resolveSidebarFolderDot,
   groupSidebarThreadsByProject,
   threadGroupDestinations,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
+import { mSource } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   activeThreadSortKey,
@@ -192,6 +194,35 @@ describe("resolveThreadStatusPill", () => {
         resolveThreadStatusPill({ thread: online }),
       );
     }
+  });
+
+  it("shows a finished thread's working side chats until the thread needs the user", () => {
+    const finished = {
+      ...baseThread,
+      interactionMode: "default" as const,
+      runtime: null,
+      workingSideChats: { count: 2, startedAt: null },
+    };
+    expect(resolveThreadListStatus(finished)).toBe("ready");
+    const pill = resolveThreadStatusPill({ thread: finished });
+    expect(pill?.pulse).toBe(true);
+    expect(mSource(pill!.label)).toBe("2 side chats");
+    expect(
+      resolveThreadStatusPill({ thread: { ...finished, hasPendingUserInput: true } })?.label,
+    ).toBe("Awaiting Input");
+    expect(
+      resolveThreadStatusPill({ thread: { ...finished, runtime: baseThread.runtime } })?.label,
+    ).toBe("Working");
+    // Cached side chat work goes stale like cached runs while the connection is lost.
+    const reconnecting = { ...finished, connectionPhase: "reconnecting" as const };
+    expect(resolveThreadListStatus(reconnecting)).toBe("reconnecting");
+    expect(resolveThreadStatusPill({ thread: reconnecting })?.label).toBe("Reconnecting");
+    // A failure is settled state: it still reads Failed.
+    const failed = {
+      ...reconnecting,
+      runtime: { ...baseThread.runtime, status: "failed" as const, activeRunId: null },
+    };
+    expect(resolveThreadListStatus(failed)).toBe("failed");
   });
 
   it("shows plan ready when a settled plan turn has a proposed plan ready for follow-up", () => {
@@ -1142,6 +1173,68 @@ describe("groupSidebarThreadsByProject", () => {
       { projectKey: "t3code", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
     ]);
+  });
+});
+
+describe("resolveSidebarFolderDot", () => {
+  it("flags the most urgent hidden thread and stays quiet otherwise", () => {
+    const idle = {
+      hasActionableProposedPlan: false,
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      interactionMode: "default" as const,
+      latestRun: makeLatestRun(),
+      lastVisitedAt: "2026-03-09T10:06:00.000Z",
+      runtime: null,
+    };
+    const runtime = {
+      status: "running" as const,
+      activeRunId: null,
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: "Codex",
+      lastError: null,
+      updatedAt: "2026-03-09T10:00:00.000Z",
+    };
+    const working = { ...idle, runtime };
+    const unread = { ...idle, lastVisitedAt: "2026-03-09T10:04:00.000Z" };
+    const limited = {
+      ...idle,
+      runtime: { ...runtime, status: "failed" as const, lastErrorClass: "usage_limit" as const },
+    };
+
+    expect(resolveSidebarFolderDot([idle])).toBeNull();
+    // A waiting thread lights the working dot, as its row reads Waiting, even with an unread
+    // completion.
+    expect(
+      resolveSidebarFolderDot([{ ...unread, runtime: { ...runtime, status: "idle" as const } }]),
+    ).toBe("working");
+    expect(resolveSidebarFolderDot([idle, working])).toBe("working");
+    // Working outranks an unread completion, so the folder stays blue while anything works.
+    expect(resolveSidebarFolderDot([working, unread])).toBe("working");
+    expect(resolveSidebarFolderDot([unread, limited])).toBe("attention");
+
+    // Working side chats take Done's place, as on the row.
+    const workingSideChats = { count: 1, startedAt: null };
+    expect(resolveSidebarFolderDot([idle, { ...idle, workingSideChats }])).toBe("working");
+    expect(resolveSidebarFolderDot([{ ...unread, workingSideChats }])).toBe("working");
+    expect(resolveSidebarFolderDot([{ ...idle, workingSideChats }, unread])).toBe("working");
+    expect(resolveSidebarFolderDot([{ ...limited, workingSideChats }])).toBe("attention");
+    // A thread waiting on its own work is blue too, with or without its side chats.
+    const waiting = { ...idle, runtime: { ...runtime, status: "idle" as const } };
+    expect(resolveSidebarFolderDot([waiting])).toBe("working");
+    expect(resolveSidebarFolderDot([{ ...waiting, workingSideChats }])).toBe("working");
+    // A plan waiting for the user keeps its Done, so the dot stays unread.
+    const planReady = {
+      ...unread,
+      interactionMode: "plan" as const,
+      hasActionableProposedPlan: true,
+      workingSideChats,
+    };
+    expect(resolveSidebarFolderDot([planReady])).toBe("unread");
+    // An offline row reads Offline, so its cached side chats light no dot.
+    expect(
+      resolveSidebarFolderDot([{ ...idle, workingSideChats, connectionPhase: "offline" as const }]),
+    ).toBeNull();
   });
 });
 

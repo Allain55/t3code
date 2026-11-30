@@ -25480,5 +25480,29 @@
   "764401b752ff9b17": "Kolor domyślny",
   "aa0df4eab06f5182": "Litery",
   "3c16eb58fc7d5272": "Dostosuj wątek",
-  "3ff5bdeee066ecd3": "Dostosuj wątek…"
+  "3ff5bdeee066ecd3": "Dostosuj wątek…",
+  "edf186ac91a75596": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Czat boczny",
+        "few": [["count"], " czaty boczne"],
+        "many": [["count"], " czatów bocznych"],
+        "other": [["count"], " czatu bocznego"]
+      }
+    ]
+  ],
+  "a8d5e2f78fb83a97": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " czat boczny pracuje"],
+        "few": [["count"], " czaty boczne pracują"],
+        "many": [["count"], " czatów bocznych pracuje"],
+        "other": [["count"], " czatu bocznego pracuje"]
+      }
+    ]
+  ]
 }
