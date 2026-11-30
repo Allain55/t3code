@@ -23428,5 +23428,18 @@
   "764401b752ff9b17": "Color predeterminado",
   "aa0df4eab06f5182": "Letras",
   "6e2bc642c17e5d14": "Quitar icono",
-  "3c16eb58fc7d5272": "Personalizar hilo"
+  "3c16eb58fc7d5272": "Personalizar hilo",
+  "edf186ac91a75596": [
+    ["count", "plural", { "=1": "Chat lateral", "other": [["count"], " chats laterales"] }]
+  ],
+  "a8d5e2f78fb83a97": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat lateral trabajando"],
+        "other": [["count"], " chats laterales trabajando"]
+      }
+    ]
+  ]
 }

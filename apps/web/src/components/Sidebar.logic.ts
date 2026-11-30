@@ -17,7 +17,7 @@ import {
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
 import * as React from "react";
-import { msg } from "gt-react";
+import { msg, part, plural, type Msg } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import {
   isAtomCommandInterrupted,
@@ -52,6 +52,7 @@ import type { SidebarThreadSummary, Thread } from "../types";
 import { normalizeSearchText } from "../lib/utils";
 import { isLatestRunSettled } from "../session-logic";
 import { THREAD_STATUS_TEXT } from "@t3tools/client-runtime/state/thread-activity-announcement";
+import { showsWorkingSideChats } from "@t3tools/client-runtime/state/thread-inbox";
 import { observeIntersection } from "../lib/observeIntersection";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@t3tools/client-runtime/clock";
 import { useDeadlinePassed } from "../hooks/useDeadline";
@@ -907,8 +908,8 @@ export function buildBulkUnpinContextMenuItem(input: {
 }
 
 export interface ThreadStatusPill {
-  /** A `msg()` string; render it through `useMessages()`. */
-  label: string;
+  /** A `msg()` message; render it through `useMessages()`. */
+  label: string | Msg;
   colorClass: string;
   dotClass: string;
   pulse: boolean;
@@ -926,6 +927,7 @@ type ThreadStatusInput = Pick<
   | "runtime"
   | "connectionPhase"
   | "remoteWorking"
+  | "workingSideChats"
 > & {
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
@@ -1300,6 +1302,9 @@ export function resolveWorkingStartedAt(
   return resolveThreadWorkingStartedAt(thread);
 }
 
+/** Working side chats' colour, apart from Working's blue and Input's indigo. */
+export const SIDE_CHAT_STATUS_CLASS_NAME = "text-teal-700 dark:text-teal-300";
+
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
 }): ThreadStatusPill | null {
@@ -1404,6 +1409,18 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-violet-600 dark:text-violet-300/90",
       dotClass: "bg-violet-500 dark:bg-violet-300/90",
       pulse: false,
+    };
+  }
+
+  if (showsWorkingSideChats(thread)) {
+    return {
+      label: msg`${plural(
+        { count: thread.workingSideChats.count },
+        { "=1": "Side chat", other: part`${{ count: thread.workingSideChats.count }} side chats` },
+      )}`,
+      colorClass: SIDE_CHAT_STATUS_CLASS_NAME,
+      dotClass: "bg-teal-500 dark:bg-teal-300/90",
+      pulse: true,
     };
   }
 

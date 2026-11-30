@@ -23436,5 +23436,18 @@
   "764401b752ff9b17": "Cor padrão",
   "aa0df4eab06f5182": "Letras",
   "6e2bc642c17e5d14": "Remover ícone",
-  "3c16eb58fc7d5272": "Personalizar thread"
+  "3c16eb58fc7d5272": "Personalizar thread",
+  "edf186ac91a75596": [
+    ["count", "plural", { "=1": "Chat paralelo", "other": [["count"], " chats paralelos"] }]
+  ],
+  "a8d5e2f78fb83a97": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " chat paralelo trabalhando"],
+        "other": [["count"], " chats paralelos trabalhando"]
+      }
+    ]
+  ]
 }

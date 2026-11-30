@@ -23269,5 +23269,15 @@
   "764401b752ff9b17": "Standardfärg",
   "aa0df4eab06f5182": "Bokstäver",
   "6e2bc642c17e5d14": "Ta bort ikon",
-  "3c16eb58fc7d5272": "Anpassa tråd"
+  "3c16eb58fc7d5272": "Anpassa tråd",
+  "edf186ac91a75596": [
+    ["count", "plural", { "=1": "Sidochatt", "other": [["count"], " sidochattar"] }]
+  ],
+  "a8d5e2f78fb83a97": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " sidochatt arbetar"], "other": [["count"], " sidochattar arbetar"] }
+    ]
+  ]
 }
