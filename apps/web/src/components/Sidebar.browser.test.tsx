@@ -58,7 +58,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
-import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
+import { SIDEBAR_ACTIVE_NEWEST_LAST, THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { SidebarProvider } from "./ui/sidebar";
@@ -86,6 +86,7 @@ vi.mock(import("../state/server"), async (original) => {
     { key: "mod+1", command: "thread.jump.1" },
     { key: "mod+2", command: "thread.jump.2" },
     { key: "mod+shift+[", command: "thread.previous" },
+    { key: "mod+shift+]", command: "thread.next" },
   ]);
   return { ...(await original()), primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -214,7 +215,7 @@ it("hides and restores an environment's threads and drafts from the project pick
 
 // regression: #38623 unsent drafts are listed above threads but mod+1..9 skipped them
 describe("sidebar numbered jumps", () => {
-  it("numbers the unsent draft at the top before the threads below it", async () => {
+  it("numbers the unsent draft where it is drawn among the threads", async () => {
     const initial = useComposerDraftStore.getState();
     using stack = new DisposableStack();
     stack.defer(() => useComposerDraftStore.setState(initial, true));
@@ -252,25 +253,28 @@ describe("sidebar numbered jumps", () => {
     const draftRow = screen.getByTestId("sidebar-draft-row");
     await expect.element(draftRow).toBeInTheDocument();
     await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
+    // Newest last draws the draft below the Active threads, so it comes after them; otherwise it
+    // sits on top and comes first.
+    const draftNumber = SIDEBAR_ACTIVE_NEWEST_LAST ? 2 : 1;
+    const threadNumber = 3 - draftNumber;
     await userEvent.keyboard("{Control>}");
     await expect.element(screen.getByText("Ctrl+1")).toBeVisible();
-    await expect.element(draftRow.getByText("Ctrl+1")).toBeVisible();
+    await expect.element(draftRow.getByText(`Ctrl+${draftNumber}`)).toBeVisible();
     await expect.element(screen.getByText("Ctrl+2")).toBeVisible();
     await userEvent.keyboard("{/Control}");
 
-    // Previous thread from the open thread steps up to the draft above it.
-    await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
-    await vi.waitFor(() =>
-      expect(screen.router!.state.location.pathname).toBe(`/draft/${draftId}`),
+    const onDraft = () => screen.router!.state.location.pathname === `/draft/${draftId}`;
+    await userEvent.keyboard(`{Control>}${draftNumber}{/Control}`);
+    await vi.waitFor(() => expect(onDraft()).toBe(true));
+    await userEvent.keyboard(`{Control>}${threadNumber}{/Control}`);
+    await vi.waitFor(() => expect(onDraft()).toBe(false));
+    // From the open thread, the neighbouring row toward the draft is the draft.
+    await userEvent.keyboard(
+      SIDEBAR_ACTIVE_NEWEST_LAST
+        ? "{Control>}{Shift>}{BracketRight}{/Shift}{/Control}"
+        : "{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}",
     );
-    await userEvent.keyboard("{Control>}2{/Control}");
-    await vi.waitFor(() =>
-      expect(screen.router!.state.location.pathname).not.toBe(`/draft/${draftId}`),
-    );
-    await userEvent.keyboard("{Control>}1{/Control}");
-    await vi.waitFor(() =>
-      expect(screen.router!.state.location.pathname).toBe(`/draft/${draftId}`),
-    );
+    await vi.waitFor(() => expect(onDraft()).toBe(true));
   });
 });
 
@@ -622,7 +626,10 @@ describe("sidebar render isolation", () => {
       environmentId: settledThread.environmentId,
       input: { threadId: settledThread.id },
     });
-    await expect.element(row(2)).toHaveAttribute("aria-current", "page");
+    // Settling opens the row drawn below it; newest last draws the Active rows in reverse.
+    await expect
+      .element(row(SIDEBAR_ACTIVE_NEWEST_LAST ? 0 : 2))
+      .toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -1581,5 +1588,70 @@ describe("sidebar thread project name", () => {
     await expect
       .element(screen.getByRole("button", { name: "Thread 0, storefront" }))
       .toBeInTheDocument();
+  });
+});
+
+describe("sidebar newest-last Active order", () => {
+  // Thread groups list at their first member, above the ungrouped threads, which a mirrored list
+  // would break.
+  it("keeps the stored order while Active lists a thread group", async () => {
+    const proj = project("t3code");
+    const thread = (id: string, group?: { id: string; name: string }) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        id: ThreadId.make(id),
+        projectId: proj.id,
+        title: id,
+        ...(group ? { group } : {}),
+      });
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [proj.environmentId, { environment: { environmentId: proj.environmentId } } as never],
+      ]),
+    );
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    const drawnOrder = (container: HTMLElement) =>
+      [...container.querySelectorAll<HTMLElement>("li[data-thread-item]")].map((row) =>
+        row.dataset.threadItem!.split(":").at(-1),
+      );
+    const renderSidebar = () =>
+      render(
+        <SidebarProvider>
+          <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+            <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          </div>
+        </SidebarProvider>,
+      );
+
+    // Equal threads are stored in id order, so newest last draws them in reverse.
+    vi.mocked(useQuietThreadShells).mockReturnValue([thread("loose-a"), thread("loose-b")]);
+    {
+      await using screen = await renderSidebar();
+      await vi.waitFor(() =>
+        expect(drawnOrder(screen.container)).toEqual(
+          SIDEBAR_ACTIVE_NEWEST_LAST ? ["loose-b", "loose-a"] : ["loose-a", "loose-b"],
+        ),
+      );
+    }
+
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      thread("loose-a"),
+      thread("loose-b"),
+      thread("grouped-c", { id: "group", name: "Group" }),
+    ]);
+    await using screen = await renderSidebar();
+    await vi.waitFor(() =>
+      expect(drawnOrder(screen.container)).toEqual(["grouped-c", "loose-a", "loose-b"]),
+    );
   });
 });

@@ -214,7 +214,9 @@ import {
   orderItemsByPreferredIds,
   planSidebarGroupMove,
   threadGroupDestinations,
+  orderSidebarRowKeys,
   planSidebarThreadDrop,
+  SIDEBAR_ACTIVE_NEWEST_LAST,
   resolveAdjacentThreadId,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
@@ -812,6 +814,16 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     serverConfigs,
     connectedEnvironmentIds: input.connectedEnvironmentIds,
   });
+  // Folders preview each project's latest threads and keep them first. A thread group lists at
+  // its first member, above the ungrouped threads, which a mirrored list would break: Active keeps
+  // the stored order while it lists one.
+  const activeOrderReversed =
+    SIDEBAR_ACTIVE_NEWEST_LAST &&
+    !sortActiveBySend &&
+    !partition.activeThreads.some((thread) => thread.group);
+  const activeThreads = activeOrderReversed
+    ? partition.activeThreads.toReversed()
+    : partition.activeThreads;
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
@@ -822,11 +834,12 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             getId: threadShellKey,
           }),
     draggableThreadKeys,
+    activeOrderReversed,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
-        ? partition.activeThreads
+        ? activeThreads
         : orderItemsByPreferredIds({
-            items: partition.activeThreads,
+            items: activeThreads,
             preferredIds: optimisticDrop.order,
             getId: threadShellKey,
           }),
@@ -1457,6 +1470,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const {
     pinnedThreads,
     draggableThreadKeys,
+    activeOrderReversed,
     activeThreads,
     workingThreads,
     snoozedThreads,
@@ -1646,11 +1660,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     draftTerminalLabels,
     excludedEnvironmentIds,
   );
-  // Draft rows sit above the threads, so jumps and traversal reach them first.
-  // Search hides them, so they drop out while it is open.
-  const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
+  // Folders, and Active while it lists a thread group, keep the stored order (newest first) and
+  // their drafts on top.
+  const activeNewestLast = activeOrderReversed;
+  // Newest last, drafts follow the Active rows, newest last too.
+  const sidebarDraftIds = activeNewestLast ? draftIds.toReversed() : draftIds;
+  // Jumps and traversal follow the rows as drawn. Search hides drafts, so they drop out while it
+  // is open.
+  const listedDraftIds = showThreadList ? sidebarDraftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const orderedRowKeys = orderSidebarRowKeys({
+    draftRowKeys: [...draftIdByRowKey.keys()],
+    orderedThreadKeys,
+    threadsBeforeDrafts: activeNewestLast ? pinnedKeys.length + activeKeys.length : 0,
+  });
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -2689,6 +2712,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       reorderableKeys,
       activeOrder: activeKeys,
       activeKeysById,
+      activeOrderReversed: activeNewestLast,
     });
     // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
     if (
@@ -4191,10 +4215,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     };
                     const from =
                       isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                    const items: ReactNode[] = [
+                    const draftBlock = (
                       <SidebarDraftBlock
                         key="draft-sessions"
-                        draftIds={draftIds}
+                        draftIds={sidebarDraftIds}
                         routeDraftComposer={routeDraftComposer}
                         terminalLabels={draftTerminalLabels}
                         jumpLabelByDraftId={draftJumpLabelById}
@@ -4206,9 +4230,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
                         onFileDropDraft={handleFileDrop}
-                      />,
-                    ];
+                      />
+                    );
+                    // A new thread lands below the Active rows when they are newest last, so its
+                    // draft waits there too instead of jumping from the top on its first message.
+                    const draftsBelowActive = activeNewestLast;
+                    const items: ReactNode[] = draftsBelowActive ? [] : [draftBlock];
+                    let draftsPlaced = !draftsBelowActive;
                     for (const item of sidebarListItems) {
+                      if (
+                        !draftsPlaced &&
+                        item.kind === "marker" &&
+                        (item.marker === "working-header" ||
+                          item.marker === "snoozed-header" ||
+                          item.marker === "settled-header")
+                      ) {
+                        items.push(draftBlock);
+                        draftsPlaced = true;
+                      }
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
@@ -4466,6 +4505,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           break;
                       }
                     }
+                    if (!draftsPlaced) items.push(draftBlock);
                     return items;
                   })()}
                   {settledShelfExpanded && hiddenSettledCount > 0 ? (
