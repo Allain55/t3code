@@ -13221,5 +13221,7 @@
   "0fb3ad4c363aa4c1": "스레드 색상",
   "da0ac603ffadb3f3": "기본 색상",
   "1015e6f57e900836": "글자",
-  "6e2bc642c17e5d14": "아이콘 제거"
+  "6e2bc642c17e5d14": "아이콘 제거",
+  "ab432c8d86c2c95c": "{count, plural, =1 {사이드 채팅} other {사이드 채팅 {count}개}}",
+  "12af6bb71fe912b1": "{count, plural, other {사이드 채팅 {count}개 작업 중}}"
 }

@@ -134,9 +134,22 @@ export function threadRuntimeIsActive(runtime: ThreadStructureRuntime | null | u
   return runtime !== null && runtime !== undefined && threadRunStatusIsActive(runtime.status);
 }
 
+/** The thread's own run failed: that needs the user, whatever its side chats do. */
+export function threadOwnRunFailed(thread: {
+  readonly runtime: Pick<ThreadRuntimeSummary, "status" | "lastError"> | null;
+  readonly latestRun?: Pick<ThreadRunSummary, "status"> | null | undefined;
+}): boolean {
+  return (
+    thread.runtime?.lastError != null ||
+    thread.runtime?.status === "failed" ||
+    thread.latestRun?.status === "failed"
+  );
+}
+
 export function resolveThreadConnectionStatus(
-  thread: Pick<EnvironmentThreadShell, "connectionPhase" | "runtime"> & {
+  thread: Pick<EnvironmentThreadShell, "connectionPhase" | "runtime" | "workingSideChats"> & {
     readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
+    readonly latestRun?: Pick<ThreadRunSummary, "status"> | null | undefined;
   },
 ): "connecting" | "reconnecting" | "offline" | null {
   if (
@@ -144,7 +157,9 @@ export function resolveThreadConnectionStatus(
     !(
       thread.runtime?.status === "idle" &&
       backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
-    )
+    ) &&
+    // Working side chats are cached live state too, unless a failure settled the thread.
+    (thread.workingSideChats === undefined || threadOwnRunFailed(thread))
   )
     return null;
   switch (thread.connectionPhase) {
@@ -212,6 +227,8 @@ export interface EnvironmentThreadShell {
   readonly hasPendingUserInput: boolean;
   readonly pendingUserInputAt?: string | null;
   readonly pendingSubagentRequest?: PendingSubagentRequest | null;
+  /** Side chats working for this thread; thread lists hide them, so their parent shows it. */
+  readonly workingSideChats?: WorkingSideChats;
   /** Guest messages waiting for the owner to send or dismiss. */
   readonly pendingGuestMessageCount?: number;
   readonly hasActionableProposedPlan: boolean;
@@ -310,6 +327,12 @@ export function scopeProject(
 }
 
 export type PendingSubagentRequest = "approval" | "user_input";
+
+export interface WorkingSideChats {
+  readonly count: number;
+  /** When the longest-working one started, for the elapsed time. */
+  readonly startedAt: string | null;
+}
 
 export function presentThreadShell(
   environmentId: EnvironmentId,

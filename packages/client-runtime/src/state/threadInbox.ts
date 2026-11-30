@@ -1,5 +1,10 @@
 // @effect-diagnostics globalTimers:off - Shelf placement timers run in web and native clients, outside an Effect runtime.
-import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
+import {
+  threadOwnRunFailed,
+  threadRuntimeIsActive,
+  type EnvironmentThreadShell,
+  type WorkingSideChats,
+} from "./models.ts";
 import { toSortableTimestamp } from "./threadSort.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
 
@@ -12,12 +17,12 @@ type WorkingThreadInput = Pick<
   | "interactionMode"
   | "latestRun"
   | "runtime"
+  | "workingSideChats"
 >;
 
 export function isThreadWorking(thread: WorkingThreadInput): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
-  if (!threadRuntimeIsActive(thread.runtime) && thread.runtime?.status !== "idle") return false;
   const run = thread.latestRun;
   const runSettled =
     run !== null &&
@@ -27,7 +32,26 @@ export function isThreadWorking(thread: WorkingThreadInput): boolean {
     run.status !== "running" &&
     run.status !== "waiting" &&
     thread.runtime?.activeRunId !== run.runId;
-  return !(thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled);
+  if (thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled) {
+    return false;
+  }
+  return (
+    threadRuntimeIsActive(thread.runtime) ||
+    thread.runtime?.status === "idle" ||
+    (thread.workingSideChats !== undefined && !threadOwnRunFailed(thread))
+  );
+}
+
+/**
+ * Whether a thread shows its working side chats as its status: they keep it working and it needs
+ * nothing from the user itself, so they take Done's place.
+ */
+export function showsWorkingSideChats<T extends WorkingThreadInput>(
+  thread: T,
+): thread is T & { readonly workingSideChats: WorkingSideChats } {
+  return (
+    thread.workingSideChats !== undefined && !threadOwnRunFailed(thread) && isThreadWorking(thread)
+  );
 }
 
 /**

@@ -42,6 +42,7 @@ import {
   resolveThreadListV2SwipeActions,
   resolveThreadListV2SnoozePresets,
   resolveThreadListV2SnoozePresetsByEnvironment,
+  resolveThreadListV2RowSideChats,
   resolveThreadListV2RowStatus,
   resolveThreadListV2Status,
   resolveThreadListV2WokeAt,
@@ -278,6 +279,26 @@ describe("resolveThreadListV2Status", () => {
     expect(resolveThreadListV2Status(failed)).toBe("failed");
     expect(resolveThreadListV2RowStatus(failed)).toBe("ready");
     expect(resolveThreadListV2RowStatus({ ...failed, lastVisitedAt: null })).toBe("failed");
+  });
+
+  it("shows working side chats on a ready row, not over the row's own status", () => {
+    const finished = presentThreadShell(
+      environmentId,
+      makeRawThreadShell({
+        status: "completed",
+        latestRunId: RunId.make("run-done"),
+        latestRunCompletedAt: DateTime.makeUnsafe("2026-06-01T23:59:00.000Z"),
+      }),
+    );
+    const workingSideChats = { count: 2, startedAt: "2026-06-01T23:58:00.000Z" };
+    const withSideChats = { ...finished, workingSideChats };
+
+    expect(resolveThreadListV2RowSideChats(finished, "ready")).toBeUndefined();
+    expect(resolveThreadListV2RowSideChats(withSideChats, "ready")).toBe(workingSideChats);
+    expect(resolveThreadListV2RowSideChats(withSideChats, "waiting")).toBeUndefined();
+    expect(
+      resolveThreadListV2RowSideChats({ ...withSideChats, hasPendingUserInput: true }, "ready"),
+    ).toBeUndefined();
   });
 
   it("shows a waiting guest message as Request, after the agent's own requests", () => {

@@ -13296,5 +13296,7 @@
   "0fb3ad4c363aa4c1": "Kolor wątku",
   "da0ac603ffadb3f3": "Kolor domyślny",
   "1015e6f57e900836": "Litery",
-  "6e2bc642c17e5d14": "Usuń ikonę"
+  "6e2bc642c17e5d14": "Usuń ikonę",
+  "ab432c8d86c2c95c": "{count, plural, =1 {Czat boczny} few {{count} czaty boczne} many {{count} czatów bocznych} other {{count} czatu bocznego}}",
+  "12af6bb71fe912b1": "{count, plural, one {{count} czat boczny pracuje} few {{count} czaty boczne pracują} many {{count} czatów bocznych pracuje} other {{count} czatu bocznego pracuje}}"
 }

@@ -13296,5 +13296,7 @@
   "0fb3ad4c363aa4c1": "Thread color",
   "da0ac603ffadb3f3": "Default color",
   "1015e6f57e900836": "Letters",
-  "6e2bc642c17e5d14": "Remove icon"
+  "6e2bc642c17e5d14": "Remove icon",
+  "ab432c8d86c2c95c": "{count, plural, =1 {Side chat} other {{count} side chats}}",
+  "12af6bb71fe912b1": "{count, plural, one {{count} side chat working} other {{count} side chats working}}"
 }

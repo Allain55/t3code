@@ -17,6 +17,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import {
   resolveThreadConnectionStatus,
   resolveThreadProviderStack,
+  type WorkingSideChats,
 } from "@t3tools/client-runtime/state/models";
 import {
   threadSearchMatchKey,
@@ -26,6 +27,7 @@ import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/sh
 import {
   createInboxReturnTracker,
   isThreadWorking,
+  showsWorkingSideChats,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@t3tools/client-runtime/state/thread-inbox";
@@ -394,6 +396,14 @@ export function resolveThreadListV2RowStatus(
   // A runtime failure without a failed run has nothing to date it, so it stays.
   if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
   return hasUnseenRunFailure(thread) ? status : "ready";
+}
+
+/** Side chats a ready row shows in Done's place, as the web sidebar does. */
+export function resolveThreadListV2RowSideChats(
+  thread: EnvironmentThreadShell,
+  status: ThreadListV2Status,
+): WorkingSideChats | undefined {
+  return status === "ready" && showsWorkingSideChats(thread) ? thread.workingSideChats : undefined;
 }
 
 function parseTimestampMs(isoDate: string): number {

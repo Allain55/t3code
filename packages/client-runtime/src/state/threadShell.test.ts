@@ -373,6 +373,149 @@ describe("v2 thread shell lists", () => {
     registry.dispose();
   });
 
+  it("shows a parent working while its side chats work, until they finish or ask", () => {
+    const { registry, threads, snapshotAtom } = makeHarness();
+    const root = {
+      ...v2ThreadShell,
+      latestRunId: RunId.make("root-run"),
+      status: "completed" as const,
+    };
+    const sideChat = {
+      ...v2ThreadShell,
+      id: ThreadId.make("side-chat"),
+      status: "running" as const,
+      activityRunStatus: "running" as const,
+      latestRunId: RunId.make("side-chat-run"),
+      activeRunId: RunId.make("side-chat-run"),
+      activityRunStartedAt: DateTime.makeUnsafe("2026-06-01T00:02:00.000Z"),
+      lineage: {
+        ...v2ThreadShell.lineage,
+        parentThreadId: root.id,
+        relationshipToParent: "fork" as const,
+        sideChat: true,
+      },
+    };
+    const earlier = {
+      ...sideChat,
+      id: ThreadId.make("side-chat-earlier"),
+      activityRunStartedAt: DateTime.makeUnsafe("2026-06-01T00:01:00.000Z"),
+    };
+    const parentRef = { environmentId, threadId: root.id };
+    const parent = threads.threadShellAtom(parentRef);
+    const quietList = threads.quietThreadShellsAtom;
+    const disposeParent = registry.mount(parent);
+    const disposeQuiet = registry.mount(quietList);
+    const show = (...children: ReadonlyArray<OrchestrationV2ThreadShell>) =>
+      registry.set(snapshotAtom(environmentId), {
+        ...v2ShellSnapshot,
+        threads: [root, ...children],
+      });
+    const quietParent = () => registry.get(quietList).find((thread) => thread.id === root.id);
+
+    show();
+    expect(registry.get(parent)?.workingSideChats).toBeUndefined();
+    expect(isThreadWorking(registry.get(parent)!)).toBe(false);
+
+    show(sideChat);
+    expect(registry.get(parent)?.workingSideChats).toEqual({
+      count: 1,
+      startedAt: "2026-06-01T00:02:00.000Z",
+    });
+    expect(isThreadWorking(registry.get(parent)!)).toBe(true);
+    expect(quietParent()?.workingSideChats?.count).toBe(1);
+
+    // Streaming ticks in the side chat leave the parent's shell alone.
+    const working = registry.get(parent);
+    show({ ...sideChat, updatedAt: DateTime.makeUnsafe("2026-06-01T00:03:00.000Z"), itemCount: 9 });
+    expect(registry.get(parent)).toBe(working);
+
+    show(sideChat, earlier);
+    expect(registry.get(parent)?.workingSideChats).toEqual({
+      count: 2,
+      startedAt: "2026-06-01T00:01:00.000Z",
+    });
+
+    // Waiting on commands it awaits is still work.
+    const waitingOnCommands = {
+      ...sideChat,
+      status: "completed" as const,
+      activityRunStatus: null,
+      activityRunStartedAt: null,
+      latestRunCompletedAt: DateTime.makeUnsafe("2026-06-01T00:05:00.000Z"),
+      activeRunId: null,
+      pendingBackgroundTasks: [
+        { taskId: "tests", kind: "command" as const, awaited: true as const },
+      ],
+    };
+    show(waitingOnCommands);
+    // It counts from when its run ended, like a row's own Waiting.
+    expect(registry.get(parent)?.workingSideChats).toEqual({
+      count: 1,
+      startedAt: "2026-06-01T00:05:00.000Z",
+    });
+
+    // A side chat that asks the user brings the parent out of Working with the request.
+    const asking = {
+      ...sideChat,
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("ask"),
+        kind: "user_input" as const,
+        createdAt: v2Now,
+      },
+    };
+    show(asking);
+    expect(registry.get(parent)?.workingSideChats).toBeUndefined();
+    expect(registry.get(parent)?.pendingSubagentRequest).toBe("user_input");
+    expect(isThreadWorking(registry.get(parent)!)).toBe(false);
+
+    show({ ...sideChat, archivedAt: v2Now });
+    expect(registry.get(parent)?.workingSideChats).toBeUndefined();
+
+    show({ ...sideChat, status: "completed" as const, activityRunStatus: null, activeRunId: null });
+    expect(registry.get(parent)?.workingSideChats).toBeUndefined();
+    expect(isThreadWorking(registry.get(parent)!)).toBe(false);
+    expect(quietParent()?.workingSideChats).toBeUndefined();
+    disposeQuiet();
+    disposeParent();
+    registry.dispose();
+  });
+
+  it("updates a running parent's quiet shell when its side chats start and stop", () => {
+    const { registry, threads, snapshotAtom } = makeHarness();
+    const root = {
+      ...v2ThreadShell,
+      status: "running" as const,
+      activityRunStatus: "running" as const,
+      latestRunId: RunId.make("root-run"),
+      activeRunId: RunId.make("root-run"),
+    };
+    const sideChat = {
+      ...v2ThreadShell,
+      id: ThreadId.make("side-chat"),
+      status: "running" as const,
+      activityRunStatus: "running" as const,
+      latestRunId: RunId.make("side-chat-run"),
+      activeRunId: RunId.make("side-chat-run"),
+      lineage: {
+        ...v2ThreadShell.lineage,
+        parentThreadId: root.id,
+        relationshipToParent: "fork" as const,
+        sideChat: true,
+      },
+    };
+    const quiet = threads.quietThreadShellAtom({ environmentId, threadId: root.id });
+    const dispose = registry.mount(quiet);
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root] });
+    expect(registry.get(quiet)?.workingSideChats).toBeUndefined();
+    // Only the roll-up changes; the parent's own shell is the same streaming run.
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root, sideChat] });
+    expect(registry.get(quiet)?.workingSideChats?.count).toBe(1);
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root] });
+    expect(registry.get(quiet)?.workingSideChats).toBeUndefined();
+    dispose();
+    registry.dispose();
+  });
+
   it("brings a parent back from Working while a nested subagent waits for approval", () => {
     const { registry, threads, snapshotAtom } = makeHarness();
     const child = {

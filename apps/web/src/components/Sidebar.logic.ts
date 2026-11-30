@@ -47,6 +47,7 @@ import type { SidebarThreadSummary, Thread } from "../types";
 import { normalizeSearchText } from "../lib/utils";
 import { isLatestRunSettled } from "../session-logic";
 import { THREAD_STATUS_TEXT } from "@t3tools/client-runtime/state/thread-activity-announcement";
+import { showsWorkingSideChats } from "@t3tools/client-runtime/state/thread-inbox";
 import { observeIntersection } from "../lib/observeIntersection";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@t3tools/client-runtime/clock";
 import { useDeadlinePassed } from "../hooks/useDeadline";
@@ -700,6 +701,7 @@ type ThreadStatusInput = Pick<
   | "latestRun"
   | "runtime"
   | "connectionPhase"
+  | "workingSideChats"
 > & {
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
@@ -1074,6 +1076,12 @@ export function resolveWindowTitleThreadStatus(
   }
 }
 
+const SIDEBAR_CONNECTION_STATUSES: ReadonlySet<SidebarThreadStatus> = new Set([
+  "connecting",
+  "reconnecting",
+  "offline",
+]);
+
 /**
  * The dot on a closed boring-sidebar folder: the most urgent state among its
  * hidden threads. Waiting threads stay quiet, like their rows.
@@ -1091,12 +1099,23 @@ export function resolveSidebarFolderDot(
     return "attention";
   }
   if (statuses.has("failed")) return "failed";
-  // Rows show Done only for ready threads, so the dot follows the same rule.
+  // Rows show Done only for ready threads not showing side chats, so the dot follows the same rule.
   const hasUnread = threads.some(
-    (thread) => resolveSidebarRowStatus(thread) === "ready" && hasUnseenCompletion(thread),
+    (thread) =>
+      resolveSidebarRowStatus(thread) === "ready" &&
+      !showsWorkingSideChats(thread) &&
+      hasUnseenCompletion(thread),
   );
   if (hasUnread) return "unread";
-  if (statuses.has("working") || statuses.has("preparing")) return "working";
+  // Offline rows read Offline, so their cached side chat work lights no dot, as a running row's.
+  const sideChatsWorking = threads.some(
+    (thread) =>
+      showsWorkingSideChats(thread) &&
+      !SIDEBAR_CONNECTION_STATUSES.has(resolveSidebarRowStatus(thread)),
+  );
+  if (statuses.has("working") || statuses.has("preparing") || sideChatsWorking) {
+    return "working";
+  }
   return null;
 }
 
@@ -1279,6 +1298,9 @@ export function resolveWorkingStartedAt(
   return resolveThreadWorkingStartedAt(thread);
 }
 
+/** Working side chats' colour, apart from Working's blue and Input's indigo. */
+export const SIDE_CHAT_STATUS_CLASS_NAME = "text-teal-700 dark:text-teal-300";
+
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
 }): ThreadStatusPill | null {
@@ -1382,6 +1404,17 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-violet-600 dark:text-violet-300/90",
       dotClass: "bg-violet-500 dark:bg-violet-300/90",
       pulse: false,
+    };
+  }
+
+  if (showsWorkingSideChats(thread)) {
+    return {
+      label: msg("{count, plural, =1 {Side chat} other {{count} side chats}}", {
+        count: thread.workingSideChats.count,
+      }),
+      colorClass: SIDE_CHAT_STATUS_CLASS_NAME,
+      dotClass: "bg-teal-500 dark:bg-teal-300/90",
+      pulse: true,
     };
   }
 

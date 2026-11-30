@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   createInboxReturnTracker,
   isThreadWorking,
+  showsWorkingSideChats,
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "./threadInbox.ts";
@@ -264,6 +265,57 @@ describe("createInboxReturnTracker", () => {
     vi.advanceTimersByTime(2_000);
     expect(notify).not.toHaveBeenCalled();
     expect(tracker.returnedAt(thread("a", false))).toBeUndefined();
+  });
+});
+
+describe("isThreadWorking", () => {
+  const sideChats = { count: 1, startedAt: "2026-06-01T00:00:00.000Z" };
+  const settledRun = (status: "completed" | "failed") => ({
+    runId: RunId.make("run"),
+    status,
+    requestedAt: "2026-06-01T00:00:00.000Z",
+    startedAt: "2026-06-01T00:00:00.000Z",
+    completedAt: "2026-06-01T00:01:00.000Z",
+    assistantMessageId: null,
+  });
+  const idle = thread("a", false);
+  const planReady = {
+    ...idle,
+    interactionMode: "plan" as const,
+    hasActionableProposedPlan: true,
+    latestRun: settledRun("completed"),
+  };
+
+  it("counts a thread whose side chat works, unless the thread needs the user", () => {
+    expect(isThreadWorking(idle)).toBe(false);
+    expect(isThreadWorking({ ...idle, workingSideChats: sideChats })).toBe(true);
+    expect(
+      isThreadWorking({ ...idle, workingSideChats: sideChats, hasPendingUserInput: true }),
+    ).toBe(false);
+    expect(
+      isThreadWorking({ ...idle, workingSideChats: sideChats, pendingSubagentRequest: "approval" }),
+    ).toBe(false);
+    expect(isThreadWorking({ ...planReady, workingSideChats: sideChats })).toBe(false);
+  });
+
+  it("lets a failed thread leave Working while its side chat still works", () => {
+    const failedRun = { ...idle, latestRun: settledRun("failed"), workingSideChats: sideChats };
+    expect(isThreadWorking(failedRun)).toBe(false);
+    expect(showsWorkingSideChats(failedRun)).toBe(false);
+    const runtime = thread("a", true).runtime!;
+    const limited = {
+      ...idle,
+      runtime: { ...runtime, status: "failed" as const, lastError: "Usage limit reached" },
+      workingSideChats: sideChats,
+    };
+    expect(isThreadWorking(limited)).toBe(false);
+    expect(showsWorkingSideChats(limited)).toBe(false);
+  });
+
+  it("shows side chats as the status only where the thread needs nothing itself", () => {
+    expect(showsWorkingSideChats({ ...idle, workingSideChats: sideChats })).toBe(true);
+    expect(showsWorkingSideChats(idle)).toBe(false);
+    expect(showsWorkingSideChats({ ...planReady, workingSideChats: sideChats })).toBe(false);
   });
 });
 
