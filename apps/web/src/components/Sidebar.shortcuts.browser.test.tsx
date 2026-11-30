@@ -7,6 +7,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
 import "~/components/ChatView";
+import { SIDEBAR_ACTIVE_NEWEST_LAST } from "~/components/Sidebar.logic";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import {
@@ -45,10 +46,19 @@ vi.mock(import("~/state/server"), async (original) => {
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
 
+// Equal threads sort by id, and the sidebar shows Active threads newest last, so they are drawn
+// in reverse.
+function threadsInSidebarOrder() {
+  const threads = [
+    threadWithHistory("thread-a", 1),
+    threadWithHistory("thread-b", 1),
+    threadWithHistory("thread-c", 1),
+  ] as const;
+  return SIDEBAR_ACTIVE_NEWEST_LAST ? ([threads[2], threads[1], threads[0]] as const) : threads;
+}
+
 it("keeps custom thread shortcuts working after the composer takes focus", async () => {
-  const first = threadWithHistory("thread-a", 1);
-  const second = threadWithHistory("thread-b", 1);
-  const third = threadWithHistory("thread-c", 1);
+  const [first, second, third] = threadsInSidebarOrder();
   const threads = [first, second, third];
   using _environment = installFakeEnvironment(threads);
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");

@@ -209,6 +209,27 @@ export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
 
 export type SidebarSection = ThreadListSection;
 
+/**
+ * This fork lists Active threads oldest first, so a new thread lands at the bottom. It shows the
+ * stored order (newest first) in reverse instead of storing another one, so a manual arrangement
+ * means the same order in every client, mirrored here.
+ */
+export const SIDEBAR_ACTIVE_NEWEST_LAST = true;
+
+/** Row keys in drawn order, for jumps and traversal: the drafts sit after the first threads. */
+export function orderSidebarRowKeys(input: {
+  readonly draftRowKeys: readonly string[];
+  readonly orderedThreadKeys: readonly string[];
+  readonly threadsBeforeDrafts: number;
+}): string[] {
+  const { draftRowKeys, orderedThreadKeys, threadsBeforeDrafts } = input;
+  return [
+    ...orderedThreadKeys.slice(0, threadsBeforeDrafts),
+    ...draftRowKeys,
+    ...orderedThreadKeys.slice(threadsBeforeDrafts),
+  ];
+}
+
 const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
 export type SidebarListMarker =
@@ -584,6 +605,8 @@ export function planSidebarThreadDrop(input: {
   readonly reorderableKeys: ReadonlySet<string>;
   readonly activeOrder: readonly string[];
   readonly activeKeysById: ReadonlyMap<string, string | null | undefined>;
+  /** The Active rows are shown in reverse of their stored order (SIDEBAR_ACTIVE_NEWEST_LAST). */
+  readonly activeOrderReversed?: boolean;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -603,13 +626,18 @@ export function planSidebarThreadDrop(input: {
   if (input.supportsSettlement === false && (target.section === "settled" || activeSettled)) {
     return { kind: "none" };
   }
+  // A newest-last Active list is drawn in reverse of its stored order, so its bounds swap.
+  const bounds =
+    input.activeOrderReversed && target.section === "active" && target.bounds
+      ? { before: target.bounds.after, after: target.bounds.before }
+      : target.bounds;
   // With an heir, a drop that keeps the thread order still writes keys: see `arrange`.
   const arrange = (
     order: readonly string[],
     keysById: ReadonlyMap<string, string | null | undefined>,
   ) => {
     if (!writable.has(activeKey)) return null;
-    if (target.bounds) {
+    if (bounds) {
       // A group sits at its first member. The next member takes that key, so the group stays put.
       // In Pinned the next member can be unpinned: the key pins it, and the group stays pinned.
       const own = keysById.get(activeKey);
@@ -654,7 +682,7 @@ export function planSidebarThreadDrop(input: {
       const above = target.section === "pinned" ? target.above : undefined;
       const from = above?.findIndex((id) => placed.get(id) == null) ?? -1;
       const run = above && from !== -1 ? [...above.slice(from), activeKey] : [activeKey];
-      const { before, after } = target.bounds;
+      const { before, after } = bounds;
       const open = from > 0 || (above && after !== null && placed.get(after) == null);
       const keys =
         from === 0 || run.some((id) => !writable.has(id))
@@ -717,7 +745,10 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const assignments = arrange(order, activeKeysById);
+      const assignments = arrange(
+        input.activeOrderReversed ? order.toReversed() : order,
+        activeKeysById,
+      );
       if (assignments === null) return { kind: "none" };
       return {
         kind: "move-active",

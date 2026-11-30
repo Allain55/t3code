@@ -23,6 +23,7 @@ import {
   resolveSidebarDropTarget,
   sidebarMarkerId,
   planSidebarGroupMove,
+  orderSidebarRowKeys,
   planSidebarThreadDrop,
   resolveSidebarReorderableThreadKeys,
   sortPinnedThreadsForSidebar,
@@ -112,6 +113,26 @@ describe("withoutRemovedCheckout", () => {
     { why: "a removed worktree", thread: worktree, isRepo: false, project: null, to: removed },
   ])("$why", ({ thread, isRepo, project, to }) => {
     expect(withoutRemovedCheckout(thread, { isRepo }, project)).toEqual(to);
+  });
+});
+
+describe("orderSidebarRowKeys", () => {
+  it("puts drafts first, or after the threads drawn above them", () => {
+    const input = { draftRowKeys: ["draft:d"], orderedThreadKeys: ["p1", "a1", "a2", "s1"] };
+    expect(orderSidebarRowKeys({ ...input, threadsBeforeDrafts: 0 })).toEqual([
+      "draft:d",
+      "p1",
+      "a1",
+      "a2",
+      "s1",
+    ]);
+    expect(orderSidebarRowKeys({ ...input, threadsBeforeDrafts: 3 })).toEqual([
+      "p1",
+      "a1",
+      "a2",
+      "draft:d",
+      "s1",
+    ]);
   });
 });
 
@@ -871,6 +892,59 @@ describe("Working shelf (beta)", () => {
         // An ungrouped thread stays below every group.
         expect(resolveSidebarDropTarget(listed, "c", top)).toBeNull();
       });
+    });
+
+    it("keeps a drop between mirrored Active rows in the stored key order when it has bounds", () => {
+      // Stored a1 < a2 < a3, drawn a3, a2, a1. A pinned group member lands between a3 and a2.
+      const plan = planSidebarThreadDrop({
+        activeKey: "p",
+        activeSection: "pinned",
+        target: {
+          section: "active",
+          pinnedOrder: [],
+          activeOrder: ["a3", "p", "a2", "a1"],
+          bounds: { before: "a3", after: "a2" },
+        },
+        pinnedOrder: ["p"],
+        pinnedKeysById: new Map([["p", "m"]]),
+        activeOrder: ["a3", "a2", "a1"],
+        activeKeysById: new Map([
+          ["a1", "f"],
+          ["a2", "m"],
+          ["a3", "t"],
+        ]),
+        reorderableKeys: new Set(["p", "a1", "a2", "a3"]),
+        activeOrderReversed: true,
+      });
+      expect(plan.kind).toBe("move-active");
+      if (plan.kind !== "move-active") return;
+      expect(plan.assignments.map(({ id }) => id)).toEqual(["p"]);
+      const key = plan.assignments[0]!.orderKey;
+      expect("m" < key && key < "t").toBe(true);
+    });
+
+    it("arranges a newest-last Active list in the stored, newest-first key order", () => {
+      // Stored order a1 < a2 < a3, shown mirrored as a3, a2, a1; a1 is dragged to the top.
+      const plan = planSidebarThreadDrop({
+        activeKey: "a1",
+        activeSection: "active",
+        target: { section: "active", pinnedOrder: [], activeOrder: ["a1", "a3", "a2"] },
+        pinnedOrder: [],
+        pinnedKeysById: new Map(),
+        activeOrder: ["a3", "a2", "a1"],
+        activeKeysById: new Map([
+          ["a1", "f"],
+          ["a2", "m"],
+          ["a3", "t"],
+        ]),
+        reorderableKeys: new Set(["a1", "a2", "a3"]),
+        activeOrderReversed: true,
+      });
+      expect(plan.kind).toBe("move-active");
+      if (plan.kind !== "move-active") return;
+      expect(plan.order).toEqual(["a1", "a3", "a2"]);
+      expect(plan.assignments.map(({ id }) => id)).toEqual(["a1"]);
+      expect(plan.assignments[0]!.orderKey > "t").toBe(true);
     });
 
     describe("reordering with cached offline configuration", () => {
