@@ -63,6 +63,25 @@ describe("thread accent rows", () => {
     }
   });
 
+  it("puts status labels back on the sidebar's colour, which their colours are chosen for", () => {
+    const red = PROJECT_ICON_COLORS.find((color) => color.value === "red")!;
+    const row = document.createElement("div");
+    row.className = `thread-accent ${red.accentClassName}`;
+    const status = document.createElement("span");
+    status.className = "thread-accent-status";
+    const sidebar = document.createElement("span");
+    sidebar.style.backgroundColor = "var(--sidebar)";
+    row.append(status, sidebar);
+    document.body.append(row);
+    try {
+      expect(getComputedStyle(status).backgroundColor).toBe(
+        getComputedStyle(sidebar).backgroundColor,
+      );
+    } finally {
+      row.remove();
+    }
+  });
+
   it("fills the open row more strongly than the rest", () => {
     const red = PROJECT_ICON_COLORS.find((color) => color.value === "red")!;
     const rest = paintedRow(`thread-accent ${red.accentClassName}`).fill;

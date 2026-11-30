@@ -1177,6 +1177,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --thread-accent-strength: 48%;
   }
 
+  /* Status colours are chosen for the plain sidebar, so on a fill they sit on a sidebar chip. */
+  .thread-accent .thread-accent-status {
+    border-radius: 0.25rem;
+    background-color: var(--sidebar);
+    padding-inline: 0.25rem;
+  }
+
   .thread-accent.thread-accent-strong {
     --thread-accent-strength: 62%;
   }
