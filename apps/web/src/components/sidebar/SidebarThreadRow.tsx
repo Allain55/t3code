@@ -204,20 +204,22 @@ function ThreadFavicon(props: {
   ) : null;
 }
 
-/**
- * A thread's accent, over the row's state background and under its content (the row must be
- * isolated). The open row draws it at full strength, so it still stands out among accented rows.
- */
-function ThreadAccent(props: { readonly color: ProjectIconColor; readonly emphasized: boolean }) {
+/** The classes of a row with an accent: its fill, and text that stays readable on it (index.css). */
+function threadAccentRowClassName(color: ProjectIconColor, emphasized: boolean): string {
+  return cn(
+    "isolate thread-accent",
+    projectIconAccentClassName(color),
+    emphasized && "thread-accent-strong",
+  );
+}
+
+/** A row's accent fill, over its state background and under its content. */
+function ThreadAccent() {
   return (
     <span
       aria-hidden
-      className={cn(
-        // The edge gives way to the row's focus ring, which it would otherwise cover.
-        "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] ring-1 ring-inset group-focus-visible/sidebar-row:ring-0",
-        projectIconAccentClassName(props.color),
-        !props.emphasized && "opacity-50",
-      )}
+      // The edge gives way to the row's focus ring, which it would otherwise cover.
+      className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-(--thread-accent-fill) ring-1 ring-(--thread-accent-edge) ring-inset group-focus-visible/sidebar-row:ring-0"
     />
   );
 }
@@ -1179,10 +1181,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
 
   const accentColor = thread.appearance?.color;
-  const accent =
-    accentColor === undefined ? null : (
-      <ThreadAccent color={accentColor} emphasized={props.isActive || isSelected} />
-    );
+  const accent = accentColor === undefined ? null : <ThreadAccent />;
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -1204,7 +1203,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
-    accentColor !== undefined && "isolate",
+    accentColor !== undefined &&
+      threadAccentRowClassName(accentColor, props.isActive || isSelected),
   );
   const sortable = props.sortable;
   const sortableRootProps = sortable
@@ -2337,17 +2337,19 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                 : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
               isFileDragOver && "ring-1 ring-inset ring-primary/70",
               isFileDragOver && !props.isRouteActive && "bg-sidebar-row-hover",
-              thread.appearance?.color !== undefined && "relative isolate",
+              thread.appearance?.color !== undefined &&
+                cn(
+                  "relative",
+                  threadAccentRowClassName(
+                    thread.appearance.color,
+                    props.isHighlighted || props.isRouteActive,
+                  ),
+                ),
             )}
           />
         }
       >
-        {thread.appearance?.color === undefined ? null : (
-          <ThreadAccent
-            color={thread.appearance.color}
-            emphasized={props.isHighlighted || props.isRouteActive}
-          />
-        )}
+        {thread.appearance?.color === undefined ? null : <ThreadAccent />}
         <ThreadFavicon
           thread={thread}
           project={props.project}

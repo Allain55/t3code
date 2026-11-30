@@ -1134,6 +1134,54 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   background-size: var(--surface-grain-size);
 }
 
+/* A sidebar row in a thread's accent colour: a solid fill, like a coloured tab in Warp. The hue
+   (--thread-accent) is mixed into the theme's own sidebar, so a custom theme keeps its tone, and
+   the row's text turns near-white or near-black by the fill's lightness. Neither reads well on a
+   mid-lightness fill, so the fill is pushed out of that band (to at most 0.5 or at least 0.68
+   OKLCH lightness) on the side it already leans to. The open or selected row fills more strongly. */
+@layer components {
+  .thread-accent {
+    --thread-accent-strength: 40%;
+    --thread-accent-mix: color-mix(
+      in oklab,
+      var(--thread-accent) var(--thread-accent-strength),
+      var(--sidebar)
+    );
+    --thread-accent-fill: oklch(
+      from var(--thread-accent-mix)
+        calc(
+          clamp(0, (0.58 - l) * 1000, 1) * min(l, 0.5) + (1 - clamp(0, (0.58 - l) * 1000, 1)) *
+            max(l, 0.68)
+        )
+        c h
+    );
+    --thread-accent-edge: color-mix(in oklab, var(--thread-accent) 75%, var(--sidebar));
+    --thread-accent-text: oklch(
+      from var(--thread-accent-fill) clamp(0.18, (0.58 - l) * 1000, 0.985) 0 0
+    );
+    --thread-accent-muted-text: color-mix(
+      in oklab,
+      var(--thread-accent-text) 78%,
+      var(--thread-accent-fill)
+    );
+    --contrast-foreground: var(--thread-accent-text);
+    --contrast-sidebar-foreground: var(--thread-accent-text);
+    --contrast-muted-foreground: var(--thread-accent-muted-text);
+    --contrast-sidebar-muted-foreground: var(--thread-accent-muted-text);
+    --contrast-secondary-label: var(--thread-accent-muted-text);
+    --contrast-icon-muted: var(--thread-accent-muted-text);
+    --sidebar-icon-color: var(--thread-accent-muted-text);
+  }
+
+  .thread-accent:hover {
+    --thread-accent-strength: 48%;
+  }
+
+  .thread-accent.thread-accent-strong {
+    --thread-accent-strength: 62%;
+  }
+}
+
 /* Suppress all transitions during theme changes */
 .no-transitions,
 .no-transitions *,
