@@ -26,7 +26,7 @@ import { mSource, msg, type M } from "gt-i18n";
 
 import { formatCompactRelativeElapsed, relativeTimeElapsedMs } from "../relativeTime.ts";
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
-import { createInboxReturnTracker } from "./threadInbox.ts";
+import { createInboxReturnTracker, showsWorkingSideChats } from "./threadInbox.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
 import { threadHandoffClosesComposer } from "./peerLinks.ts";
@@ -495,8 +495,20 @@ export interface ThreadListProjectFolder {
   readonly canShowLess: boolean;
 }
 
+const FOLDER_DOT_CONNECTION_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
+  "connecting",
+  "reconnecting",
+  "offline",
+]);
+
 export function resolveProjectFolderDot(
-  threads: ReadonlyArray<ThreadListRowStatusInput>,
+  threads: ReadonlyArray<
+    ThreadListRowStatusInput &
+      Pick<
+        EnvironmentThreadShell,
+        "hasActionableProposedPlan" | "interactionMode" | "workingSideChats"
+      >
+  >,
 ): ProjectFolderDot | null {
   let hasFailed = false;
   let hasUnread = false;
@@ -511,10 +523,14 @@ export function resolveProjectFolderDot(
       status === "limited"
     )
       return "attention";
+    const sideChats = showsWorkingSideChats(thread);
     if (status === "failed") hasFailed = true;
-    else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
+    // Rows show Done only for ready threads not showing side chats, so the dot follows the same rule.
+    else if (status === "ready" && !sideChats && hasUnseenCompletion(thread)) hasUnread = true;
     else if (status === "working" || status === "preparing" || status === "waiting")
       hasWorking = true;
+    // Offline rows read Offline, so their cached side chat work lights no dot, as a running row's.
+    else if (sideChats && !FOLDER_DOT_CONNECTION_STATUSES.has(status)) hasWorking = true;
   }
   return hasFailed ? "failed" : hasWorking ? "working" : hasUnread ? "unread" : null;
 }
