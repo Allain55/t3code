@@ -3961,6 +3961,49 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         DateTime.toEpochMillis(untaggedShell.updatedAt),
       );
 
+      yield* TestClock.adjust("1 minute");
+      const rocket = { kind: "lucide", name: "rocket", color: "rose" } as const;
+      for (const [step, appearance, expected] of [
+        ["color", { color: "rose" }, { color: "rose" }],
+        ["icon", { icon: rocket }, { icon: rocket, color: "rose" }],
+        ["clear-icon-keeps-color", { icon: null }, { color: "rose" }],
+        ["icon-again", { icon: rocket }, { icon: rocket, color: "rose" }],
+        ["clear-color-keeps-icon", { color: null }, { icon: rocket }],
+        ["color-again", { color: "teal" }, { icon: rocket, color: "teal" }],
+        ["reset", null, null],
+      ] as const) {
+        yield* orchestrator.dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make(`runtime-layer-lifecycle-appearance-${step}`),
+          threadId,
+          appearance,
+        });
+        for (const [path, shell] of [
+          ["snapshot", shellOf(yield* orchestrator.getShellSnapshot())],
+          ["thread shell", yield* orchestrator.getThreadShell(threadId)],
+          [
+            "projection",
+            ProjectionStore.threadShellFromProjection(
+              yield* orchestrator.getThreadProjection(threadId),
+            ),
+          ],
+        ] as const) {
+          assert.deepEqual(shell?.appearance ?? null, expected, `${step} (${path})`);
+        }
+      }
+      // Appearance is not activity either, and a reset leaves the thread as it was.
+      assert.deepEqual(shellOf(yield* orchestrator.getShellSnapshot()), taggedShell);
+      assert.notProperty((yield* orchestrator.getThreadProjection(threadId)).thread, "appearance");
+      const longMonogram = yield* orchestrator
+        .dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make("runtime-layer-lifecycle-appearance-long-monogram"),
+          threadId,
+          appearance: { icon: { kind: "monogram", text: "ABC", color: "rose" } },
+        })
+        .pipe(Effect.flip);
+      assert.instanceOf(longMonogram, Orchestrator.OrchestratorDispatchError);
+
       const preAutoProjection = yield* orchestrator.getThreadProjection(threadId);
       const staleAutoSettle = yield* orchestrator
         .dispatch({

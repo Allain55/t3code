@@ -28,6 +28,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 - **Pin and reorder**: Pin a thread from its menu (on web and desktop, also from the pin button that appears when you hover or focus its card), or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange threads** or **Move up / Move down** in the thread menu. Custom order syncs across devices (requires an up-to-date server).
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
+- **Color and icon** (web/desktop): Right-click a thread and choose **Customize thread…** to rename it, tint its row with a color, or show a Lucide icon or one or two letters in place of its project's icon. Changes apply at once and sync to your other web and desktop clients (requires an up-to-date server). Removing the icon keeps the color and the other way around; **Reset** clears both. The mobile app shows threads without them.
 
 ### Working section (beta)
 

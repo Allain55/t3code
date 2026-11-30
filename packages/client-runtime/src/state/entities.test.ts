@@ -53,6 +53,17 @@ describe("V2 client presentation", () => {
     expect(effectiveSnoozed(active, { now: "2026-06-20T00:05:00.000Z" })).toBe(false);
   });
 
+  it("passes a thread's appearance through, and leaves it out when there is none", () => {
+    const appearance = {
+      icon: { kind: "monogram", text: "AB", color: "rose" },
+      color: "rose",
+    } as const;
+    expect(presentThreadShell(environmentId, { ...v2ThreadShell, appearance }).appearance).toEqual(
+      appearance,
+    );
+    expect(presentThreadShell(environmentId, v2ThreadShell)).not.toHaveProperty("appearance");
+  });
+
   it("moves a running thread with any question out of Working", () => {
     for (const capability of [{ blocking: false }, { blocking: true }, {}]) {
       const shell = presentThreadShell(environmentId, {

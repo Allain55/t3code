@@ -33,6 +33,7 @@ describe("buildThreadActionMenuItems", () => {
       const items = buildThreadActionMenuItems({
         ...baseState,
         canOperate: false,
+        canCustomize: true,
         isPinned: reversed,
         isSettled: reversed,
         isSnoozed: reversed,
@@ -43,6 +44,7 @@ describe("buildThreadActionMenuItems", () => {
             "unsettle",
             "unsnooze",
             "rename",
+            "customize",
             "regenerate-title",
             "auto-settle",
             "archive",
@@ -53,6 +55,7 @@ describe("buildThreadActionMenuItems", () => {
             "settle",
             "snooze",
             "rename",
+            "customize",
             "regenerate-title",
             "auto-settle",
             "archive",
@@ -84,6 +87,13 @@ describe("buildThreadActionMenuItems", () => {
   ])("omits mark unread %s", (_, overrides) => {
     const items = buildThreadActionMenuItems({ ...baseState, ...overrides });
     expect(items.map((item) => item.id)).not.toContain("mark-unread");
+  });
+
+  it("offers Customize only where the caller can open it on a server that keeps appearance", () => {
+    const ids = (state: ThreadActionMenuState) =>
+      buildThreadActionMenuItems(state).map((item) => item.id);
+    expect(ids(baseState)).not.toContain("customize");
+    expect(ids({ ...baseState, canCustomize: true })).toContain("customize");
   });
 
   it("disables only rename where no inline title editor exists", () => {

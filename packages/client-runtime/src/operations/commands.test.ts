@@ -50,6 +50,7 @@ import {
   revertThreadCheckpoint,
   resumeThreadQueue,
   startThreadTurn,
+  updateThreadMetadata,
 } from "./commands.ts";
 
 const layerTestRandom = Layer.succeed(
@@ -183,6 +184,34 @@ describe("V2 environment commands", () => {
 
       expect(commands).toEqual([
         { type: "thread.archive", commandId: "queued-command", threadId: "thread-1" },
+      ]);
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
+  it.effect("sends an update that only changes the appearance, including a reset", () =>
+    Effect.gen(function* () {
+      const commands: OrchestrationV2Command[] = [];
+      const supervisor = yield* makeSupervisor({ commands, projects: [] });
+      const threadId = ThreadId.make("thread-1");
+      for (const [commandId, appearance] of [
+        ["color", { color: "rose" }],
+        ["reset", null],
+      ] as const) {
+        yield* updateThreadMetadata({
+          commandId: CommandId.make(commandId),
+          threadId,
+          appearance,
+        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+      }
+
+      expect(commands).toEqual([
+        {
+          type: "thread.metadata.update",
+          commandId: "color",
+          threadId,
+          appearance: { color: "rose" },
+        },
+        { type: "thread.metadata.update", commandId: "reset", threadId, appearance: null },
       ]);
     }).pipe(Effect.provide(layerTestRandom)),
   );
