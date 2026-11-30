@@ -23491,5 +23491,12 @@
   "020d18c320e5dd3f": "Nach unten",
   "f706aecb14cff5d5": ["Eingabe: ", ["tokens"], ", ", ["cached"], " im Cache"],
   "4dfea773d58f15a8": ["Eingabe: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
+  "3ff5bdeee066ecd3": "Thread anpassen…",
+  "139a07fcad8cba44": "Thread konnte nicht angepasst werden",
+  "2578df498fa60c90": "Thread-Farbe",
+  "764401b752ff9b17": "Standardfarbe",
+  "aa0df4eab06f5182": "Buchstaben",
+  "6e2bc642c17e5d14": "Symbol entfernen",
+  "3c16eb58fc7d5272": "Thread anpassen"
 }

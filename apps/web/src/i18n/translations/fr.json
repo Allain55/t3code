@@ -23528,5 +23528,12 @@
   "020d18c320e5dd3f": "Descendre",
   "f706aecb14cff5d5": ["Entrée : ", ["tokens"], ", ", ["cached"], " en cache"],
   "4dfea773d58f15a8": ["Entrée : ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]],
+  "3ff5bdeee066ecd3": "Personnaliser le fil…",
+  "139a07fcad8cba44": "Échec de la personnalisation du fil",
+  "2578df498fa60c90": "Couleur du fil",
+  "764401b752ff9b17": "Couleur par défaut",
+  "aa0df4eab06f5182": "Lettres",
+  "6e2bc642c17e5d14": "Supprimer l’icône",
+  "3c16eb58fc7d5272": "Personnaliser le fil"
 }

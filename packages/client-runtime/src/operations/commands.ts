@@ -163,6 +163,7 @@ export interface UpdateThreadMetadataInput extends ThreadCommandInput {
   readonly regenerateTitle?: boolean;
   readonly linkedPullRequest?: ThreadLinkedPullRequest | null;
   readonly expectedEmpty?: boolean;
+  readonly appearance?: import("@t3tools/contracts").OrchestrationV2ThreadAppearanceUpdate | null;
 }
 
 export interface SetThreadRuntimeModeInput extends ThreadCommandInput {
@@ -789,7 +790,8 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
       input.worktreePath !== undefined ||
       input.regenerateTitle !== undefined ||
       input.linkedPullRequest !== undefined ||
-      input.limitRecovery !== undefined
+      input.limitRecovery !== undefined ||
+      input.appearance !== undefined
     ) {
       result = yield* dispatch({
         type: "thread.metadata.update",
@@ -804,6 +806,7 @@ export const updateThreadMetadata = Effect.fn("EnvironmentCommands.updateThreadM
         ...(input.linkedPullRequest === undefined
           ? {}
           : { linkedPullRequest: input.linkedPullRequest }),
+        ...(input.appearance === undefined ? {} : { appearance: input.appearance }),
       });
     }
     if (input.modelSelection !== undefined) {

@@ -36,6 +36,7 @@ import {
   type ContextMenuSource,
   type EnvironmentId,
   type EnvironmentMachineKind,
+  type ProjectIconColor,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 
@@ -131,6 +132,7 @@ import {
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { useThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
+import { projectIconAccentClassName } from "../../projectIconColors";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -158,6 +160,7 @@ import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import { useThreadCustomizeOpen } from "./threadCustomizeState";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -173,6 +176,59 @@ export type SidebarProviderEntry = Pick<
   | "acpRegistryIconUrl"
   | "models"
 >;
+
+/** The thread's own icon when it has one, else its project's. */
+function ThreadFavicon(props: {
+  readonly thread: Pick<SidebarThreadSummary, "environmentId" | "title" | "appearance">;
+  readonly project: ProjectFaviconProject | null;
+  readonly fallbackProjects: ReadonlyArray<ProjectFaviconProject>;
+  readonly className: string;
+}) {
+  const icon = props.thread.appearance?.icon;
+  if (icon != null) {
+    return (
+      <ProjectFavicon
+        // An icon override draws without reading the favicon fields.
+        project={{
+          environmentId: props.thread.environmentId,
+          workspaceRoot: "",
+          title: props.thread.title,
+          faviconPath: null,
+          projectIcon: icon,
+        }}
+        className={props.className}
+      />
+    );
+  }
+  return props.project ? (
+    <ProjectFavicon
+      project={props.project}
+      fallbackProjects={props.fallbackProjects}
+      className={props.className}
+    />
+  ) : null;
+}
+
+/** The classes of a row with an accent: its fill, and text that stays readable on it (index.css). */
+function threadAccentRowClassName(color: ProjectIconColor, emphasized: boolean): string {
+  return cn(
+    "isolate thread-accent",
+    projectIconAccentClassName(color),
+    emphasized && "thread-accent-strong",
+  );
+}
+
+/** A row's accent fill, over its state background and under its content. */
+function ThreadAccent() {
+  return (
+    <span
+      aria-hidden
+      // The edge gives way to the row's focus ring, which it would otherwise cover.
+      className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-(--thread-accent-fill) ring-1 ring-(--thread-accent-edge) ring-inset group-focus-visible/sidebar-row:ring-0"
+    />
+  );
+}
+
 function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: MessageResolver) {
   const parts = formatRelativeTime(timestamp, nowMs, resolve);
   if (parts === null) return "";
@@ -842,6 +898,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
+  const isCustomizing = useThreadCustomizeOpen();
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
@@ -1176,6 +1233,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     }
   };
 
+  const accentColor = thread.appearance?.color;
+  const accent = accentColor === undefined ? null : <ThreadAccent />;
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -1197,6 +1256,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
+    accentColor !== undefined &&
+      threadAccentRowClassName(accentColor, props.isActive || isSelected),
   );
   const sortable = props.sortable;
   const sortableRootProps = sortable
@@ -1427,18 +1488,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
   // Components are created here rather than in itemNode, where the compiler cannot cache them:
   // a fresh element would re-render each one whenever the row does.
-  const projectFavicon = props.project ? (
-    <ProjectFavicon
-      project={props.project}
-      fallbackProjects={projectIconFallbacks}
-      className={cn(
-        "size-4 shrink-0",
-        variant === "outline" &&
-          variantAction === "unsettle" &&
-          `transition-opacity ${DIMMED_PROJECT_ICON_CLASS_NAME}`,
-      )}
-    />
-  ) : null;
+  const projectFavicon =
+    thread.appearance?.icon != null || props.project !== null ? (
+      <ThreadFavicon
+        thread={thread}
+        project={props.project}
+        fallbackProjects={projectIconFallbacks}
+        className={cn(
+          "size-4 shrink-0",
+          variant === "outline" &&
+            variantAction === "unsettle" &&
+            `transition-opacity ${DIMMED_PROJECT_ICON_CLASS_NAME}`,
+        )}
+      />
+    ) : null;
   const compactEnvironment =
     props.environmentLabel === null ? null : (
       <SharedTooltipTrigger
@@ -1522,7 +1585,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-label={gt`Dismiss Woke notification`}
             onClick={handleAcknowledgeWokeClick}
             className={cn(
-              "inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "thread-accent-status inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               topStatus.className,
             )}
           >
@@ -1537,7 +1600,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       />
     ) : (
-      <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
+      <span
+        className={cn(
+          "thread-accent-status inline-flex items-center gap-1 font-medium",
+          topStatus.className,
+        )}
+      >
         <TopStatusIcon icon={topStatus.icon} className="size-4" />
         {/* Not a live region: a collapsed sidebar is inert, so
             BackgroundThreadAnnouncer and the open thread's
@@ -1816,7 +1884,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
-          disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
+          disabled={
+            isRenaming || isCustomizing || snoozeMenuOpen || sortable?.isDragging || props.preview
+          }
           render={
             <div
               ref={rowRef}
@@ -1853,6 +1923,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             />
           }
         >
+          {accent}
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
             {inFolder ? null : (
@@ -1863,13 +1934,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     DIMMED_PROJECT_ICON_CLASS_NAME,
                 )}
               >
-                {props.project ? (
-                  <ProjectFavicon
-                    project={props.project}
-                    fallbackProjects={projectIconFallbacks}
-                    className="size-4"
-                  />
-                ) : null}
+                <ThreadFavicon
+                  thread={thread}
+                  project={props.project}
+                  fallbackProjects={projectIconFallbacks}
+                  className="size-4"
+                />
               </span>
             )}
             {outline ? projectFavicon : null}
@@ -1922,7 +1992,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <PendingSyncLabel />
                     </span>
                   ) : variantAction === "unsnooze" && props.snoozeWakeLabelText !== null ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
+                    <span className="thread-accent-status inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
                       {/* The clock tells a wake time from an age at a glance. */}
                       <AlarmClockIcon aria-hidden className="size-3" />
                       {props.snoozeWakeLabelText}
@@ -1935,7 +2005,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                           type="button"
                           aria-label={gt`Dismiss Woke notification`}
                           onClick={handleAcknowledgeWokeClick}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          className="thread-accent-status inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         >
                           <AlarmClockIcon aria-hidden className="size-3" />
                           <span role="status">
@@ -1954,7 +2024,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     // Outline rows keep the room for the title and show the icon alone.
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 text-xs font-medium",
+                        "thread-accent-status inline-flex items-center gap-1 text-xs font-medium",
                         topStatus.className,
                       )}
                     >
@@ -2085,7 +2155,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     >
       <ThreadHoverCardTrigger
         card={detailsTooltip}
-        disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
+        disabled={
+          isRenaming || isCustomizing || snoozeMenuOpen || sortable?.isDragging || props.preview
+        }
         render={
           <div
             ref={rowRef}
@@ -2108,6 +2180,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
+        {accent}
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
@@ -2300,6 +2373,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     isActive: props.isRouteActive,
   });
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  const isCustomizing = useThreadCustomizeOpen();
   // Results only drag out as chat context; the row keeps its own listbox attributes.
   const { listeners: dragListeners, setNodeRef: setDragNodeRef } = useDraggable({
     id: scopedThreadKey(threadRef),
@@ -2371,6 +2445,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
       {...fileDropHandlers}
     >
       <ThreadHoverCardTrigger
+        disabled={isCustomizing}
         card={
           <SidebarThreadTooltip
             thread={checkoutThread}
@@ -2425,23 +2500,31 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                 : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
               isFileDragOver && "ring-1 ring-inset ring-primary/70",
               isFileDragOver && !props.isRouteActive && "bg-sidebar-row-hover",
+              thread.appearance?.color !== undefined &&
+                cn(
+                  "relative",
+                  threadAccentRowClassName(
+                    thread.appearance.color,
+                    props.isHighlighted || props.isRouteActive,
+                  ),
+                ),
             )}
           />
         }
       >
-        {props.project ? (
-          <ProjectFavicon
-            project={props.project}
-            fallbackProjects={projectIconFallbacks}
-            className={cn(
-              "size-4 shrink-0 transition-opacity",
-              props.isSettled &&
-                !props.isRouteActive &&
-                !props.isHighlighted &&
-                "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
-            )}
-          />
-        ) : null}
+        {thread.appearance?.color === undefined ? null : <ThreadAccent />}
+        <ThreadFavicon
+          thread={thread}
+          project={props.project}
+          fallbackProjects={projectIconFallbacks}
+          className={cn(
+            "size-4 shrink-0 transition-opacity",
+            props.isSettled &&
+              !props.isRouteActive &&
+              !props.isHighlighted &&
+              "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
+          )}
+        />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2.5">
             <span

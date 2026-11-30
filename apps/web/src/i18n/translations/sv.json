@@ -23262,5 +23262,12 @@
   "020d18c320e5dd3f": "Flytta ned",
   "f706aecb14cff5d5": ["Indata: ", ["tokens"], ", ", ["cached"], " cachade"],
   "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
+  "3ff5bdeee066ecd3": "Anpassa tråd…",
+  "139a07fcad8cba44": "Det gick inte att anpassa tråden",
+  "2578df498fa60c90": "Trådfärg",
+  "764401b752ff9b17": "Standardfärg",
+  "aa0df4eab06f5182": "Bokstäver",
+  "6e2bc642c17e5d14": "Ta bort ikon",
+  "3c16eb58fc7d5272": "Anpassa tråd"
 }

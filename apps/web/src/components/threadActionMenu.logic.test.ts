@@ -5,6 +5,7 @@ import type { ContextMenuItem } from "@t3tools/contracts";
 import {
   buildSidebarThreadMenuItems,
   buildThreadActionMenuItems,
+  type SidebarThreadMenuState,
   type ThreadActionMenuState,
 } from "./threadActionMenu.logic";
 
@@ -38,6 +39,7 @@ describe("buildThreadActionMenuItems", () => {
       const items = buildThreadActionMenuItems({
         ...baseState,
         canOperate: false,
+        canCustomize: true,
         isPinned: reversed,
         isSettled: reversed,
         isSnoozed: reversed,
@@ -48,6 +50,7 @@ describe("buildThreadActionMenuItems", () => {
             "unsettle",
             "unsnooze",
             "rename",
+            "customize",
             "regenerate-title",
             "auto-settle",
             "archive",
@@ -58,6 +61,7 @@ describe("buildThreadActionMenuItems", () => {
             "settle",
             "snooze",
             "rename",
+            "customize",
             "regenerate-title",
             "auto-settle",
             "archive",
@@ -82,9 +86,26 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
+
+  it("offers Customize only where the caller can open it on a server that keeps appearance", () => {
+    const ids = (state: ThreadActionMenuState) =>
+      buildThreadActionMenuItems(state).map((item) => item.id);
+    expect(ids(baseState)).not.toContain("customize");
+    expect(ids({ ...baseState, canCustomize: true })).toContain("customize");
+  });
 });
 
 describe("buildSidebarThreadMenuItems", () => {
+  const sidebarState: SidebarThreadMenuState = { ...baseState, confirmsDelete: false };
+
+  it("offers Customize after Rename only where the sidebar can open it", () => {
+    const ids = (state: SidebarThreadMenuState) =>
+      buildSidebarThreadMenuItems(state).map((item) => item.id);
+    expect(ids(sidebarState)).not.toContain("customize");
+    const withCustomize = ids({ ...sidebarState, canCustomize: true });
+    expect(withCustomize[withCustomize.indexOf("rename") + 1]).toBe("customize");
+  });
+
   it("keeps guest sharing, copying and triage open to read-only clients", () => {
     const items = buildSidebarThreadMenuItems({
       ...baseState,

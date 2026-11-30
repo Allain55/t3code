@@ -23121,5 +23121,12 @@
   "020d18c320e5dd3f": "Move down",
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Output: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
+  "3ff5bdeee066ecd3": "Customize thread…",
+  "139a07fcad8cba44": "Failed to customize thread",
+  "2578df498fa60c90": "Thread color",
+  "764401b752ff9b17": "Default color",
+  "aa0df4eab06f5182": "Letters",
+  "6e2bc642c17e5d14": "Remove icon",
+  "3c16eb58fc7d5272": "Customize thread"
 }

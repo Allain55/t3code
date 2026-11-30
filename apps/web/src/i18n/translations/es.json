@@ -23421,5 +23421,12 @@
   "020d18c320e5dd3f": "Bajar",
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " en caché"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
+  "3ff5bdeee066ecd3": "Personalizar hilo…",
+  "139a07fcad8cba44": "No se pudo personalizar el hilo",
+  "2578df498fa60c90": "Color del hilo",
+  "764401b752ff9b17": "Color predeterminado",
+  "aa0df4eab06f5182": "Letras",
+  "6e2bc642c17e5d14": "Quitar icono",
+  "3c16eb58fc7d5272": "Personalizar hilo"
 }

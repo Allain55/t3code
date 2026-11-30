@@ -25067,5 +25067,12 @@
   "020d18c320e5dd3f": "Przenieś niżej",
   "f706aecb14cff5d5": ["Wejście: ", ["tokens"], ", ", ["cached"], " z pamięci podręcznej"],
   "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
+  "3ff5bdeee066ecd3": "Dostosuj wątek…",
+  "139a07fcad8cba44": "Nie udało się dostosować wątku",
+  "2578df498fa60c90": "Kolor wątku",
+  "764401b752ff9b17": "Kolor domyślny",
+  "aa0df4eab06f5182": "Litery",
+  "6e2bc642c17e5d14": "Usuń ikonę",
+  "3c16eb58fc7d5272": "Dostosuj wątek"
 }
