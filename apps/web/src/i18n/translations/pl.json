@@ -13953,5 +13953,11 @@
   "bb1270b2126e33f3": ["W środowiskach: ", ["count"]],
   "7411bdeb7cecff5d": ["Wylogować wszystkich pozostałych klientów na ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Wylogować wszystkich pozostałych klientów w środowiskach (", ["count"], ")?"],
-  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."]
+  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."],
+  "139a07fcad8cba44": "Nie udało się dostosować wątku",
+  "2578df498fa60c90": "Kolor wątku",
+  "764401b752ff9b17": "Kolor domyślny",
+  "aa0df4eab06f5182": "Litery",
+  "3c16eb58fc7d5272": "Dostosuj wątek",
+  "3ff5bdeee066ecd3": "Dostosuj wątek…"
 }

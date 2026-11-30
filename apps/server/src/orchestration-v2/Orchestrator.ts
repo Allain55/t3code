@@ -33,6 +33,7 @@ import {
   type OrchestrationV2Notification,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2AppThread,
+  type OrchestrationV2ThreadAppearanceUpdate,
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2ContextSourcePoint,
   type OrchestrationV2ContextTransfer,
@@ -805,6 +806,35 @@ export const UNFINISHED_WORK_RECORD_FILTER = {
   runStatuses: ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   runtimeRequestStatuses: ["pending"],
 } as const satisfies ProjectionRecordFilter;
+type ThreadMetadataUpdateCommand = Extract<
+  OrchestrationV2ServerCommand,
+  { readonly type: "thread.metadata.update" }
+>;
+
+const monogramSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** Null clears the appearance. Inside one, an absent field keeps its value and null clears it. */
+function withThreadAppearanceUpdate(
+  thread: OrchestrationV2AppThread,
+  update: OrchestrationV2ThreadAppearanceUpdate | null,
+): OrchestrationV2AppThread {
+  const { appearance: current, ...rest } = thread;
+  const icon =
+    update === null ? null : update.icon === undefined ? (current?.icon ?? null) : update.icon;
+  const color =
+    update === null ? null : update.color === undefined ? (current?.color ?? null) : update.color;
+  if (icon === null && color === null) return rest;
+  return {
+    ...rest,
+    appearance: { ...(icon === null ? {} : { icon }), ...(color === null ? {} : { color }) },
+  };
+}
+
+// Appearance is cosmetic, so changing only it keeps the thread's place in activity-sorted lists.
+function isAppearanceOnlyUpdate(command: ThreadMetadataUpdateCommand): boolean {
+  const { type: _type, commandId: _commandId, threadId: _threadId, appearance, ...rest } = command;
+  return appearance !== undefined && Object.values(rest).every((value) => value === undefined);
+}
 
 /** Unfinished runs (including queued) or open requests block moving a thread to another project. */
 export function threadHasUnfinishedWork(records: {
@@ -5622,6 +5652,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Thread ${command.threadId} branch changed before the metadata update could be applied.`,
       });
     }
+    if (
+      command.type === "thread.metadata.update" &&
+      command.appearance?.icon?.kind === "monogram" &&
+      Array.from(monogramSegmenter.segment(command.appearance.icon.text)).length > 2
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Thread monograms must contain at most two characters.",
+      });
+    }
     if (command.type === "thread.metadata.update" && command.expectedEmpty === true) {
       const runCount = yield* projectionStore
         .getRunCount(command.threadId)
@@ -6428,7 +6469,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                     requestId: command.commandId,
                   };
           return {
-            ...thread,
+            ...(command.appearance === undefined
+              ? thread
+              : withThreadAppearanceUpdate(thread, command.appearance)),
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&
@@ -6480,7 +6523,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               : command.regenerateTitle === false || command.title !== undefined
                 ? { titleRegeneration: null }
                 : {}),
-            updatedAt: now,
+            updatedAt: isAppearanceOnlyUpdate(command) ? thread.updatedAt : now,
           };
         }
         case "thread.pull-request.link":

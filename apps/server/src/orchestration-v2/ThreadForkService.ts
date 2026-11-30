@@ -103,7 +103,8 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         });
       }
       // The remote parent delegated the source thread, and an agent launched it, not its forks.
-      // Nor is a fork a step of the run its source was one of, or part of its move.
+      // Nor is a fork a step of the run its source was one of, part of its move, or drawn like
+      // its source's row.
       const {
         delegatedFrom: _delegatedFrom,
         launchedFrom: _launchedFrom,
@@ -114,6 +115,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         rollbackRequestId: _rollbackRequestId,
         // A side chat or a hidden fork joins no group, and no fork does while Thread groups is off.
         group: _group,
+        appearance: _appearance,
         ...inherited
       } = input.sourceProjection.thread;
       const contextThreadId = input.sideChat ? null : sideChatContextThreadId(sourceLineage);

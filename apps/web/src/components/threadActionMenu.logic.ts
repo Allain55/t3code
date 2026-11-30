@@ -24,6 +24,7 @@ export type ThreadActionMenuId =
   | "unsnooze"
   | GroupMenuId
   | "rename"
+  | "customize"
   | "regenerate-title"
   | "mark-unread"
   | "organize"
@@ -116,6 +117,8 @@ export interface ThreadActionMenuState {
   readonly grouped?: boolean;
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
+  /** The sidebar opens the appearance popover, on servers that keep a thread's appearance. */
+  readonly canCustomize?: boolean;
   readonly branch: string | null;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
@@ -472,6 +475,9 @@ export function buildSidebarThreadMenuItems(
         label: resolve(msg("Rename…")),
         disabled: state.canRename === false,
       },
+      ...(state.canCustomize
+        ? [{ id: "customize" as const, label: resolve(msg("Customize thread…")) }]
+        : []),
       ...(state.supports.titleRegeneration
         ? [
             {
@@ -612,6 +618,9 @@ export function buildThreadActionMenuItems(
       disabled: state.canRename === false,
       separatorBefore: true,
     },
+    ...(state.canCustomize
+      ? [{ id: "customize" as const, label: resolve(msg("Customize thread…")), icon: "palette" }]
+      : []),
     ...(state.supports.titleRegeneration
       ? [
           {
