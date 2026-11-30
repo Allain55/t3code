@@ -1177,8 +1177,29 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --thread-accent-strength: 48%;
   }
 
-  /* Status colours are chosen for the plain sidebar, so on a fill they sit on a sidebar chip. */
+  /* The sidebar's own text colours, kept for status labels inside an accent row. Declared where
+     the contrast colours are, so a sidebar-scoped theme value is the one kept. */
+  :root,
+  [data-app-sidebar] {
+    --thread-accent-plain-foreground: var(--contrast-foreground);
+    --thread-accent-plain-sidebar-foreground: var(--contrast-sidebar-foreground);
+    --thread-accent-plain-muted-foreground: var(--contrast-muted-foreground);
+    --thread-accent-plain-sidebar-muted-foreground: var(--contrast-sidebar-muted-foreground);
+    --thread-accent-plain-secondary-label: var(--contrast-secondary-label);
+    --thread-accent-plain-icon-muted: var(--contrast-icon-muted);
+    --thread-accent-plain-sidebar-icon-color: var(--sidebar-icon-color);
+  }
+
+  /* Status colours are chosen for the plain sidebar, so on a fill they sit on a sidebar chip,
+     in the sidebar's text colours. */
   .thread-accent .thread-accent-status {
+    --contrast-foreground: var(--thread-accent-plain-foreground);
+    --contrast-sidebar-foreground: var(--thread-accent-plain-sidebar-foreground);
+    --contrast-muted-foreground: var(--thread-accent-plain-muted-foreground);
+    --contrast-sidebar-muted-foreground: var(--thread-accent-plain-sidebar-muted-foreground);
+    --contrast-secondary-label: var(--thread-accent-plain-secondary-label);
+    --contrast-icon-muted: var(--thread-accent-plain-icon-muted);
+    --sidebar-icon-color: var(--thread-accent-plain-sidebar-icon-color);
     border-radius: 0.25rem;
     background-color: var(--sidebar);
     padding-inline: 0.25rem;

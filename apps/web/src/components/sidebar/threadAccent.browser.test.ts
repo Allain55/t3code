@@ -6,8 +6,8 @@ import { PROJECT_ICON_COLORS } from "../../projectIconColors";
 
 for (const mode of [modeRgb, modeLrgb, modeOklab, modeOklch]) useMode(mode);
 
-// The standard sidebars, then custom-theme sidebars that are mid-grey, saturated and pale.
-const SIDEBARS = [null, "#777777", "#1d4ed8", "#fef9c3"] as const;
+// The standard sidebars, then custom-theme sidebars that are mid-grey, dark slate, saturated and pale.
+const SIDEBARS = [null, "#777777", "#2e3440", "#1d4ed8", "#fef9c3"] as const;
 
 function rootColors(appearance: "light" | "dark", sidebar: string | null): Disposable {
   const root = document.documentElement;
@@ -79,6 +79,37 @@ describe("thread accent rows", () => {
       );
     } finally {
       row.remove();
+    }
+  });
+
+  it("gives a status chip the sidebar's own text colours, also on a strong fill", () => {
+    for (const appearance of ["light", "dark"] as const) {
+      for (const sidebar of SIDEBARS) {
+        using _colors = rootColors(appearance, sidebar);
+        const paint = (parent: HTMLElement) => {
+          const probe = document.createElement("span");
+          probe.style.color = "var(--contrast-muted-foreground)";
+          probe.style.borderColor = "var(--contrast-sidebar-foreground)";
+          parent.append(probe);
+          const style = getComputedStyle(probe);
+          return `${style.color} ${style.borderTopColor}`;
+        };
+        const plain = document.createElement("div");
+        document.body.append(plain);
+        const row = document.createElement("div");
+        const yellow = PROJECT_ICON_COLORS.find((color) => color.value === "yellow")!;
+        row.className = `thread-accent thread-accent-strong ${yellow.accentClassName}`;
+        const chip = document.createElement("span");
+        chip.className = "thread-accent-status";
+        row.append(chip);
+        document.body.append(row);
+        try {
+          expect(paint(chip), `${appearance} ${sidebar ?? "theme"}`).toBe(paint(plain));
+        } finally {
+          plain.remove();
+          row.remove();
+        }
+      }
     }
   });
 
