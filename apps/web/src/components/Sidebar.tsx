@@ -109,6 +109,7 @@ import {
 } from "../keybindings";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isMacPlatform } from "~/lib/utils";
+import { dismissHeldContextMenu } from "../contextMenuFallback";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
@@ -3195,6 +3196,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
                 : {}),
               canCustomize: supportsThreadAppearance,
+              customizeBesideMenu: !isMobile,
               supports: {
                 settlement: configLoaded,
                 snooze: configLoaded,
@@ -3212,8 +3214,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         if (
           threadActionRequiresOperate(clicked.value) &&
           !checkThreadOperations([thread], isThreadTriageAction(clicked.value))
-        )
+        ) {
+          // Customize keeps its menu on screen for the panel, which will not open now.
+          dismissHeldContextMenu();
           return;
+        }
         if (clicked.value?.startsWith("snooze:")) {
           const preset =
             clicked.value === "snooze:custom"
