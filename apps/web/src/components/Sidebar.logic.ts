@@ -222,6 +222,20 @@ export function resolveSidebarThreadSection(input: {
  */
 export const SIDEBAR_ACTIVE_NEWEST_LAST = true;
 
+/** Row keys in drawn order, for jumps and traversal: the drafts sit after the first threads. */
+export function orderSidebarRowKeys(input: {
+  readonly draftRowKeys: readonly string[];
+  readonly orderedThreadKeys: readonly string[];
+  readonly threadsBeforeDrafts: number;
+}): string[] {
+  const { draftRowKeys, orderedThreadKeys, threadsBeforeDrafts } = input;
+  return [
+    ...orderedThreadKeys.slice(0, threadsBeforeDrafts),
+    ...draftRowKeys,
+    ...orderedThreadKeys.slice(threadsBeforeDrafts),
+  ];
+}
+
 const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
 export type SidebarListMarker =

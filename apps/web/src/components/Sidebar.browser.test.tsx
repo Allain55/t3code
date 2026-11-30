@@ -45,7 +45,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { readLocalApi } from "../localApi";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
-import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
+import { SIDEBAR_ACTIVE_NEWEST_LAST, THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SidebarProvider, useSidebar } from "./ui/sidebar";
 
@@ -71,6 +71,7 @@ vi.mock(import("../state/server"), async (original) => {
     { key: "mod+1", command: "thread.jump.1" },
     { key: "mod+2", command: "thread.jump.2" },
     { key: "mod+shift+[", command: "thread.previous" },
+    { key: "mod+shift+]", command: "thread.next" },
   ]);
   return { ...(await original()), primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -209,7 +210,7 @@ describe("sidebar project folder new thread", () => {
 
 // regression: #38623 unsent drafts are listed above threads but mod+1..9 skipped them
 describe("sidebar numbered jumps", () => {
-  it("numbers the unsent draft at the top before the threads below it", async () => {
+  it("numbers the unsent draft where it is drawn among the threads", async () => {
     const initial = useComposerDraftStore.getState();
     using stack = new DisposableStack();
     stack.defer(() => useComposerDraftStore.setState(initial, true));
@@ -247,25 +248,28 @@ describe("sidebar numbered jumps", () => {
     const draftRow = screen.getByTestId("sidebar-draft-row");
     await expect.element(draftRow).toBeInTheDocument();
     await expect.element(screen.getByText("Thread 0").first()).toBeInTheDocument();
+    // Newest last draws the draft below the Active threads, so it comes after them; otherwise it
+    // sits on top and comes first.
+    const draftNumber = SIDEBAR_ACTIVE_NEWEST_LAST ? 2 : 1;
+    const threadNumber = 3 - draftNumber;
     await userEvent.keyboard("{Control>}");
     await expect.element(screen.getByText("Ctrl+1")).toBeVisible();
-    await expect.element(draftRow.getByText("Ctrl+1")).toBeVisible();
+    await expect.element(draftRow.getByText(`Ctrl+${draftNumber}`)).toBeVisible();
     await expect.element(screen.getByText("Ctrl+2")).toBeVisible();
     await userEvent.keyboard("{/Control}");
 
-    // Previous thread from the open thread steps up to the draft above it.
-    await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
-    await vi.waitFor(() =>
-      expect(screen.router!.state.location.pathname).toBe(`/draft/${draftId}`),
+    const onDraft = () => screen.router!.state.location.pathname === `/draft/${draftId}`;
+    await userEvent.keyboard(`{Control>}${draftNumber}{/Control}`);
+    await vi.waitFor(() => expect(onDraft()).toBe(true));
+    await userEvent.keyboard(`{Control>}${threadNumber}{/Control}`);
+    await vi.waitFor(() => expect(onDraft()).toBe(false));
+    // From the open thread, the neighbouring row toward the draft is the draft.
+    await userEvent.keyboard(
+      SIDEBAR_ACTIVE_NEWEST_LAST
+        ? "{Control>}{Shift>}{BracketRight}{/Shift}{/Control}"
+        : "{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}",
     );
-    await userEvent.keyboard("{Control>}2{/Control}");
-    await vi.waitFor(() =>
-      expect(screen.router!.state.location.pathname).not.toBe(`/draft/${draftId}`),
-    );
-    await userEvent.keyboard("{Control>}1{/Control}");
-    await vi.waitFor(() =>
-      expect(screen.router!.state.location.pathname).toBe(`/draft/${draftId}`),
-    );
+    await vi.waitFor(() => expect(onDraft()).toBe(true));
   });
 });
 

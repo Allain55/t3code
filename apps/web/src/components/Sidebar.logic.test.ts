@@ -27,6 +27,7 @@ import {
   shouldRecedeSidebarThread,
   sortInboxThreadsByReturn,
   resolveSidebarDropTarget,
+  orderSidebarRowKeys,
   planSidebarThreadDrop,
   resolveSidebarReorderableThreadKeys,
   sortPinnedThreadsForSidebar,
@@ -198,6 +199,26 @@ describe("withoutRemovedCheckout", () => {
     },
   ])("$why", ({ thread, isRepo, project, to }) => {
     expect(withoutRemovedCheckout(thread, { isRepo }, project)).toEqual(to);
+  });
+});
+
+describe("orderSidebarRowKeys", () => {
+  it("puts drafts first, or after the threads drawn above them", () => {
+    const input = { draftRowKeys: ["draft:d"], orderedThreadKeys: ["p1", "a1", "a2", "s1"] };
+    expect(orderSidebarRowKeys({ ...input, threadsBeforeDrafts: 0 })).toEqual([
+      "draft:d",
+      "p1",
+      "a1",
+      "a2",
+      "s1",
+    ]);
+    expect(orderSidebarRowKeys({ ...input, threadsBeforeDrafts: 3 })).toEqual([
+      "p1",
+      "a1",
+      "a2",
+      "draft:d",
+      "s1",
+    ]);
   });
 });
 

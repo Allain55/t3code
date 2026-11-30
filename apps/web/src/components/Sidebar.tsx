@@ -201,6 +201,7 @@ import {
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
   orderItemsByPreferredIds,
+  orderSidebarRowKeys,
   planSidebarThreadDrop,
   SIDEBAR_ACTIVE_NEWEST_LAST,
   reduceSidebarProjectScopeMenuState,
@@ -735,9 +736,11 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     : workingShelfEnabled
       ? sortInboxThreadsByReturn(active, inboxObservation.returnedAt)
       : sortThreadsForSidebar(active);
-  const sortedActive = SIDEBAR_ACTIVE_NEWEST_LAST
-    ? storedActiveOrder.toReversed()
-    : storedActiveOrder;
+  // Folders preview each project's latest threads and keep them first.
+  const sortedActive =
+    SIDEBAR_ACTIVE_NEWEST_LAST && !sortActiveBySend
+      ? storedActiveOrder.toReversed()
+      : storedActiveOrder;
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
@@ -1511,11 +1514,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeDraftIdForRows,
     draftTerminalLabels,
   );
-  // Draft rows sit above the threads, so jumps and traversal reach them first.
-  // Search hides them, so they drop out while it is open.
-  const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : draftIds;
+  // Folders keep the stored order (newest first) and their drafts on top.
+  const activeNewestLast = SIDEBAR_ACTIVE_NEWEST_LAST && projectFolders === null;
+  // Newest last, drafts follow the Active rows, newest last too.
+  const sidebarDraftIds = activeNewestLast ? draftIds.toReversed() : draftIds;
+  // Jumps and traversal follow the rows as drawn. Search hides drafts, so they drop out while it
+  // is open.
+  const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : sidebarDraftIds;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const orderedRowKeys = orderSidebarRowKeys({
+    draftRowKeys: [...draftIdByRowKey.keys()],
+    orderedThreadKeys,
+    threadsBeforeDrafts: activeNewestLast ? pinnedKeys.length + activeKeys.length : 0,
+  });
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -2183,7 +2194,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             activeKeysById,
             activeReorderableKeys: activeReorderableThreadKeys,
             activeTimeOrdered: workingShelfEnabled,
-            activeOrderReversed: SIDEBAR_ACTIVE_NEWEST_LAST,
+            activeOrderReversed: activeNewestLast,
           }).kind !== "none"
         );
       },
@@ -2218,7 +2229,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeKeysById,
       activeReorderableKeys: activeReorderableThreadKeys,
       activeTimeOrdered: workingShelfEnabled,
-      activeOrderReversed: SIDEBAR_ACTIVE_NEWEST_LAST,
+      activeOrderReversed: activeNewestLast,
     });
     if (plan.kind === "none") return;
     if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;
@@ -3710,7 +3721,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const draftBlock = (
                       <SidebarDraftBlock
                         key="draft-sessions"
-                        draftIds={draftIds}
+                        draftIds={sidebarDraftIds}
                         routeDraftComposer={routeDraftComposer}
                         terminalLabels={draftTerminalLabels}
                         jumpLabelByDraftId={draftJumpLabelById}
@@ -3724,7 +3735,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     );
                     // A new thread lands below the Active rows when they are newest last, so its
                     // draft waits there too instead of jumping from the top on its first message.
-                    const draftsBelowActive = SIDEBAR_ACTIVE_NEWEST_LAST && projectFolders === null;
+                    const draftsBelowActive = activeNewestLast;
                     const items: ReactNode[] = draftsBelowActive ? [] : [draftBlock];
                     let draftsPlaced = !draftsBelowActive;
                     for (const item of sidebarListItems) {
