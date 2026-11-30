@@ -1076,6 +1076,12 @@ export function resolveWindowTitleThreadStatus(
   }
 }
 
+const SIDEBAR_CONNECTION_STATUSES: ReadonlySet<SidebarThreadStatus> = new Set([
+  "connecting",
+  "reconnecting",
+  "offline",
+]);
+
 /**
  * The dot on a closed boring-sidebar folder: the most urgent state among its
  * hidden threads. Waiting threads stay quiet, like their rows.
@@ -1101,7 +1107,13 @@ export function resolveSidebarFolderDot(
       hasUnseenCompletion(thread),
   );
   if (hasUnread) return "unread";
-  if (statuses.has("working") || statuses.has("preparing") || threads.some(showsWorkingSideChats)) {
+  // Offline rows read Offline, so their cached side chat work lights no dot, as a running row's.
+  const sideChatsWorking = threads.some(
+    (thread) =>
+      showsWorkingSideChats(thread) &&
+      !SIDEBAR_CONNECTION_STATUSES.has(resolveSidebarRowStatus(thread)),
+  );
+  if (statuses.has("working") || statuses.has("preparing") || sideChatsWorking) {
     return "working";
   }
   return null;
@@ -1395,7 +1407,7 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
-  if (thread.workingSideChats !== undefined && showsWorkingSideChats(thread)) {
+  if (showsWorkingSideChats(thread)) {
     return {
       label: msg("{count, plural, =1 {Side chat} other {{count} side chats}}", {
         count: thread.workingSideChats.count,

@@ -1034,11 +1034,16 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       woke: showsWoke,
       // Working and waiting rows show only an icon and a duration, so name them for speech.
       statusLabel:
-        statusLabel &&
-        (statusLabel.label ??
-          (status === "waiting"
-            ? gt("Waiting", { $context: "thread status" })
-            : gt("Working", { $context: "thread status" }))),
+        sideChats !== undefined
+          ? gt(
+              "{count, plural, one {{count} side chat working} other {{count} side chats working}}",
+              { count: sideChats.count },
+            )
+          : statusLabel &&
+            (statusLabel.label ??
+              (status === "waiting"
+                ? gt("Waiting", { $context: "thread status" })
+                : gt("Working", { $context: "thread status" }))),
       timeLabel,
       snoozeWakeLabel: snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
       providerNameLabel,

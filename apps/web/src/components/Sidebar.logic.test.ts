@@ -569,6 +569,12 @@ describe("resolveThreadStatusPill", () => {
     const reconnecting = { ...finished, connectionPhase: "reconnecting" as const };
     expect(resolveSidebarThreadStatus(reconnecting)).toBe("reconnecting");
     expect(resolveThreadStatusPill({ thread: reconnecting })?.label).toBe("Reconnecting");
+    // A failure is settled state: it still reads Failed.
+    const failed = {
+      ...reconnecting,
+      runtime: { ...baseThread.runtime, status: "failed" as const, activeRunId: null },
+    };
+    expect(resolveSidebarThreadStatus(failed)).toBe("failed");
   });
 
   it("shows an active thread wait without a pulse and resumes Working when it ends", () => {
@@ -1893,6 +1899,10 @@ describe("resolveSidebarFolderDot", () => {
       workingSideChats,
     };
     expect(resolveSidebarFolderDot([planReady])).toBe("unread");
+    // An offline row reads Offline, so its cached side chats light no dot.
+    expect(
+      resolveSidebarFolderDot([{ ...idle, workingSideChats, connectionPhase: "offline" as const }]),
+    ).toBeNull();
   });
 });
 

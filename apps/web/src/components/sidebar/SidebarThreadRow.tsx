@@ -1006,7 +1006,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         icon: "woke" as const,
                         className: "text-warning-foreground",
                       }
-                    : thread.workingSideChats !== undefined && showsWorkingSideChats(thread)
+                    : showsWorkingSideChats(thread)
                       ? {
                           label: gt("{count, plural, =1 {Side chat} other {{count} side chats}}", {
                             count: thread.workingSideChats.count,
@@ -1045,9 +1045,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             { count: thread.workingSideChats.count },
           ),
         };
-  // Side chats working beside the row's own status show after it.
+  // Side chats working beside the row's own status, or its time when it has none, show after it.
+  // A connection status means their state is stale, like the row's own.
   const sideChatsBesideStatus =
-    topStatus !== null && topStatus.icon !== "sideChat" ? sideChatsWorking : null;
+    pendingSync || topStatus?.icon === "sideChat" || topStatus?.icon === "connection"
+      ? null
+      : sideChatsWorking;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1281,7 +1284,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     statusLabel: pendingSync
       ? gt("Pending")
       : topStatus === null
-        ? null
+        ? (sideChatsBesideStatus?.label ?? null)
         : topStatus.icon === "sideChat"
           ? (sideChatsWorking?.label ?? topStatus.label)
           : [topStatus.label, sideChatsBesideStatus?.label].filter(Boolean).join(", "),
@@ -1605,7 +1608,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {sideChatsBadgeContent}
       </span>
     );
-  // Beside the Woke button, outside its status chip, so it takes a chip of its own.
+  // Beside the Woke button or the time, outside a status chip, so it takes a chip of its own.
   const standaloneSideChatsBadge =
     sideChatsBesideStatus === null ? null : (
       <span
@@ -1753,6 +1756,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // Inline, the status shrinks last rather than spilling, and its icon matches the line's text.
           <span className="min-w-0 shrink-[0.01] truncate text-secondary-label text-xs tabular-nums [&_svg]:size-3.5">
             {statusNode ?? activityTime}
+            {statusNode === null ? standaloneSideChatsBadge : null}
           </span>
         );
       case "title":
@@ -2008,6 +2012,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             : resolveThreadActivityTimestamp(thread)
                         }
                       />
+                      {topStatus === null ? standaloneSideChatsBadge : null}
                     </span>
                   )}
                 </span>
@@ -2178,6 +2183,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ) : timeInStatusSlot ? (
                     <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
                   ) : null}
+                  {statusInSlot && statusNode === null ? standaloneSideChatsBadge : null}
                 </span>
                 {props.settlementSupported || showSnoozeButton || hasUnsentDraft ? (
                   <span

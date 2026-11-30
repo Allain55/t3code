@@ -1,5 +1,10 @@
 // @effect-diagnostics globalTimers:off - Shelf placement timers run in web and native clients, outside an Effect runtime.
-import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
+import {
+  threadOwnRunFailed,
+  threadRuntimeIsActive,
+  type EnvironmentThreadShell,
+  type WorkingSideChats,
+} from "./models.ts";
 import { toSortableTimestamp } from "./threadSort.ts";
 import { effectiveSnoozed } from "./threadSettled.ts";
 
@@ -33,20 +38,20 @@ export function isThreadWorking(thread: WorkingThreadInput): boolean {
   return (
     threadRuntimeIsActive(thread.runtime) ||
     thread.runtime?.status === "idle" ||
-    (thread.workingSideChats !== undefined && !ownRunFailed(thread))
+    (thread.workingSideChats !== undefined && !threadOwnRunFailed(thread))
   );
 }
-
-// A failure needs the user, so working side chats do not hold the thread in Working.
-const ownRunFailed = (thread: WorkingThreadInput) =>
-  thread.runtime?.lastError != null || thread.latestRun?.status === "failed";
 
 /**
  * Whether a thread shows its working side chats as its status: they keep it working and it needs
  * nothing from the user itself, so they take Done's place.
  */
-export function showsWorkingSideChats(thread: WorkingThreadInput): boolean {
-  return thread.workingSideChats !== undefined && !ownRunFailed(thread) && isThreadWorking(thread);
+export function showsWorkingSideChats<T extends WorkingThreadInput>(
+  thread: T,
+): thread is T & { readonly workingSideChats: WorkingSideChats } {
+  return (
+    thread.workingSideChats !== undefined && !threadOwnRunFailed(thread) && isThreadWorking(thread)
+  );
 }
 
 /**
