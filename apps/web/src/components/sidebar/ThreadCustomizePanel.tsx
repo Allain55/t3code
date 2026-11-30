@@ -33,6 +33,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { threadAppearanceColorUpdate, threadIconDefaultColor } from "./threadAppearance.logic";
+import { THREAD_ICON_SUGGESTIONS } from "./threadIconSuggestions";
 
 const SWATCH_CLASS_NAME =
   "flex size-6 items-center justify-center rounded-full border border-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -93,7 +94,7 @@ export default function ThreadCustomizePanel({
   const iconColor = appearance?.color ?? defaultColor;
   const monogram = letters.normalize("NFKC").trim().toUpperCase();
   const validMonogram = isValidProjectMonogram(monogram);
-  const icons = filterProjectIconNames(query);
+  const icons = query.trim() ? filterProjectIconNames(query) : THREAD_ICON_SUGGESTIONS;
 
   const update = async (
     input: {
