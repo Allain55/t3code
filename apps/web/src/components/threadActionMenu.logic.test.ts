@@ -96,6 +96,15 @@ describe("buildThreadActionMenuItems", () => {
     expect(ids({ ...baseState, canCustomize: true })).toContain("customize");
   });
 
+  it("keeps the menu open for Customize only where the panel opens beside it", () => {
+    const customize = (state: ThreadActionMenuState) =>
+      buildThreadActionMenuItems(state).find((item) => item.id === "customize");
+    expect(customize({ ...baseState, canCustomize: true })?.keepsMenuOpen).toBeUndefined();
+    expect(
+      customize({ ...baseState, canCustomize: true, customizeBesideMenu: true })?.keepsMenuOpen,
+    ).toBe(true);
+  });
+
   it("disables only rename where no inline title editor exists", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
