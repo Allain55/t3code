@@ -215,6 +215,27 @@ export function resolveSidebarThreadSection(input: {
   return "active";
 }
 
+/**
+ * This fork lists Active threads oldest first, so a new thread lands at the bottom. It shows the
+ * stored order (newest first) in reverse instead of storing another one, so a manual arrangement
+ * means the same order in every client, mirrored here.
+ */
+export const SIDEBAR_ACTIVE_NEWEST_LAST = true;
+
+/** Row keys in drawn order, for jumps and traversal: the drafts sit after the first threads. */
+export function orderSidebarRowKeys(input: {
+  readonly draftRowKeys: readonly string[];
+  readonly orderedThreadKeys: readonly string[];
+  readonly threadsBeforeDrafts: number;
+}): string[] {
+  const { draftRowKeys, orderedThreadKeys, threadsBeforeDrafts } = input;
+  return [
+    ...orderedThreadKeys.slice(0, threadsBeforeDrafts),
+    ...draftRowKeys,
+    ...orderedThreadKeys.slice(threadsBeforeDrafts),
+  ];
+}
+
 const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
 export type SidebarListMarker =
@@ -387,6 +408,8 @@ export function planSidebarThreadDrop(input: {
   readonly activeKeysById: ReadonlyMap<string, string | null | undefined>;
   readonly activeReorderableKeys?: ReadonlySet<string>;
   readonly activeTimeOrdered?: boolean;
+  /** The Active rows are shown in reverse of their stored order (SIDEBAR_ACTIVE_NEWEST_LAST). */
+  readonly activeOrderReversed?: boolean;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -462,7 +485,11 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const assignments = arrange(order, activeKeysById, activeReorderableKeys);
+      const assignments = arrange(
+        input.activeOrderReversed ? order.toReversed() : order,
+        activeKeysById,
+        activeReorderableKeys,
+      );
       if (assignments === null) return { kind: "none" };
       return {
         kind: "move-active",

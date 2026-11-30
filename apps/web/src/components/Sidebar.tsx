@@ -201,7 +201,9 @@ import {
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
   orderItemsByPreferredIds,
+  orderSidebarRowKeys,
   planSidebarThreadDrop,
+  SIDEBAR_ACTIVE_NEWEST_LAST,
   reduceSidebarProjectScopeMenuState,
   resolveAdjacentThreadId,
   resolveSidebarSweepKeys,
@@ -423,10 +425,13 @@ function resolveDraggedOrders(input: {
       applySidebarThreadDrop(thread, "settled", drag.occurredAt),
     ]).map(threadShellKey),
     activeOrder: workingShelfEnabled
-      ? sortInboxThreadsByReturn(
-          [...others(activeThreads), applySidebarThreadDrop(thread, "active", drag.occurredAt)],
-          inboxReturns.returnedAt,
-        ).map(threadShellKey)
+      ? (() => {
+          const order = sortInboxThreadsByReturn(
+            [...others(activeThreads), applySidebarThreadDrop(thread, "active", drag.occurredAt)],
+            inboxReturns.returnedAt,
+          ).map(threadShellKey);
+          return SIDEBAR_ACTIVE_NEWEST_LAST ? order.toReversed() : order;
+        })()
       : undefined,
   };
 }
@@ -726,11 +731,16 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   }
   // Availability gates dragging only; sorting must stay consistent across clients.
   const sortedPinned = sortPinnedThreadsForSidebar(pinned);
-  const sortedActive = sortActiveBySend
+  const storedActiveOrder = sortActiveBySend
     ? sortWorkingThreadsBySend(active)
     : workingShelfEnabled
       ? sortInboxThreadsByReturn(active, inboxObservation.returnedAt)
       : sortThreadsForSidebar(active);
+  // Folders preview each project's latest threads and keep them first.
+  const sortedActive =
+    SIDEBAR_ACTIVE_NEWEST_LAST && !sortActiveBySend
+      ? storedActiveOrder.toReversed()
+      : storedActiveOrder;
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
@@ -1504,11 +1514,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeDraftIdForRows,
     draftTerminalLabels,
   );
-  // Draft rows sit above the threads, so jumps and traversal reach them first.
-  // Search hides them, so they drop out while it is open.
-  const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : draftIds;
+  // Folders keep the stored order (newest first) and their drafts on top.
+  const activeNewestLast = SIDEBAR_ACTIVE_NEWEST_LAST && projectFolders === null;
+  // Newest last, drafts follow the Active rows, newest last too.
+  const sidebarDraftIds = activeNewestLast ? draftIds.toReversed() : draftIds;
+  // Jumps and traversal follow the rows as drawn. Search hides drafts, so they drop out while it
+  // is open.
+  const listedDraftIds = isSearchingThreads ? EMPTY_DRAFT_IDS : sidebarDraftIds;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const orderedRowKeys = orderSidebarRowKeys({
+    draftRowKeys: [...draftIdByRowKey.keys()],
+    orderedThreadKeys,
+    threadsBeforeDrafts: activeNewestLast ? pinnedKeys.length + activeKeys.length : 0,
+  });
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -2176,6 +2194,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             activeKeysById,
             activeReorderableKeys: activeReorderableThreadKeys,
             activeTimeOrdered: workingShelfEnabled,
+            activeOrderReversed: activeNewestLast,
           }).kind !== "none"
         );
       },
@@ -2210,6 +2229,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeKeysById,
       activeReorderableKeys: activeReorderableThreadKeys,
       activeTimeOrdered: workingShelfEnabled,
+      activeOrderReversed: activeNewestLast,
     });
     if (plan.kind === "none") return;
     if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;
@@ -3698,10 +3718,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       );
                     };
                     const from = isContextDrag ? null : (dragState?.activeSection ?? null);
-                    const items: ReactNode[] = [
+                    const draftBlock = (
                       <SidebarDraftBlock
                         key="draft-sessions"
-                        draftIds={draftIds}
+                        draftIds={sidebarDraftIds}
                         routeDraftComposer={routeDraftComposer}
                         terminalLabels={draftTerminalLabels}
                         jumpLabelByDraftId={draftJumpLabelById}
@@ -3711,9 +3731,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         layout={rowLayout}
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
-                      />,
-                    ];
+                      />
+                    );
+                    // A new thread lands below the Active rows when they are newest last, so its
+                    // draft waits there too instead of jumping from the top on its first message.
+                    const draftsBelowActive = activeNewestLast;
+                    const items: ReactNode[] = draftsBelowActive ? [] : [draftBlock];
+                    let draftsPlaced = !draftsBelowActive;
                     for (const item of sidebarListItems) {
+                      if (
+                        !draftsPlaced &&
+                        item.kind === "marker" &&
+                        (item.marker === "working-header" ||
+                          item.marker === "snoozed-header" ||
+                          item.marker === "settled-header")
+                      ) {
+                        items.push(draftBlock);
+                        draftsPlaced = true;
+                      }
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
                         if (projectFolders !== null && item.section === "active") continue;
@@ -3880,6 +3915,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           break;
                       }
                     }
+                    if (!draftsPlaced) items.push(draftBlock);
                     return items;
                   })()}
                   {settledShelfExpanded && hiddenSettledCount > 0 ? (
