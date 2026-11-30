@@ -13214,5 +13214,12 @@
   "38785e57e9d383b9": "프로젝트를 추가하고 이동",
   "47d674b1232b75b5": "{count, plural, =1 {풀 리퀘스트를 검색했습니다} other {풀 리퀘스트를 {count}번 검색했습니다}}",
   "bd9130b2a7ca2500": "{count, plural, =1 {풀 리퀘스트 검색을 시도했습니다} other {풀 리퀘스트 검색을 {count}번 시도했습니다}}",
-  "f0dd2a6ab5be5bf0": "{status, select, inProgress {풀 리퀘스트 검색 중} completed {풀 리퀘스트를 검색했습니다} failed {풀 리퀘스트를 검색하지 못했습니다} declined {풀 리퀘스트 검색이 거부되었습니다} stopped {풀 리퀘스트 검색을 중지했습니다} other {풀 리퀘스트 검색 중}}"
+  "f0dd2a6ab5be5bf0": "{status, select, inProgress {풀 리퀘스트 검색 중} completed {풀 리퀘스트를 검색했습니다} failed {풀 리퀘스트를 검색하지 못했습니다} declined {풀 리퀘스트 검색이 거부되었습니다} stopped {풀 리퀘스트 검색을 중지했습니다} other {풀 리퀘스트 검색 중}}",
+  "97f753f6413d845f": "스레드 사용자 지정…",
+  "0e26803d8a2d3137": "스레드 사용자 지정",
+  "835baa43b51c7e2b": "스레드를 사용자 지정하지 못했습니다",
+  "0fb3ad4c363aa4c1": "스레드 색상",
+  "da0ac603ffadb3f3": "기본 색상",
+  "1015e6f57e900836": "글자",
+  "6e2bc642c17e5d14": "아이콘 제거"
 }

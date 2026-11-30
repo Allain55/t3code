@@ -13289,5 +13289,12 @@
   "38785e57e9d383b9": "Add project and move",
   "47d674b1232b75b5": "{count, plural, =1 {Searched pull requests} other {Searched pull requests {count} times}}",
   "bd9130b2a7ca2500": "{count, plural, =1 {Tried to search pull requests} other {Tried to search pull requests {count} times}}",
-  "f0dd2a6ab5be5bf0": "{status, select, inProgress {Searching pull requests} completed {Searched pull requests} failed {Failed to search pull requests} declined {Declined to search pull requests} stopped {Stopped searching pull requests} other {Searching pull requests}}"
+  "f0dd2a6ab5be5bf0": "{status, select, inProgress {Searching pull requests} completed {Searched pull requests} failed {Failed to search pull requests} declined {Declined to search pull requests} stopped {Stopped searching pull requests} other {Searching pull requests}}",
+  "97f753f6413d845f": "Customize thread…",
+  "0e26803d8a2d3137": "Customize thread",
+  "835baa43b51c7e2b": "Failed to customize thread",
+  "0fb3ad4c363aa4c1": "Thread color",
+  "da0ac603ffadb3f3": "Default color",
+  "1015e6f57e900836": "Letters",
+  "6e2bc642c17e5d14": "Remove icon"
 }

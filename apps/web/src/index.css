@@ -1134,6 +1134,82 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   background-size: var(--surface-grain-size);
 }
 
+/* A sidebar row in a thread's accent colour: a solid fill, like a coloured tab in Warp. The hue
+   (--thread-accent) is mixed into the theme's own sidebar, so a custom theme keeps its tone, and
+   the row's text turns near-white or near-black by the fill's lightness. Neither reads well on a
+   mid-lightness fill, so the fill is pushed out of that band (to at most 0.5 or at least 0.68
+   OKLCH lightness) on the side it already leans to. The open or selected row fills more strongly. */
+@layer components {
+  .thread-accent {
+    --thread-accent-strength: 40%;
+    --thread-accent-mix: color-mix(
+      in oklab,
+      var(--thread-accent) var(--thread-accent-strength),
+      var(--sidebar)
+    );
+    --thread-accent-fill: oklch(
+      from var(--thread-accent-mix)
+        calc(
+          clamp(0, (0.58 - l) * 1000, 1) * min(l, 0.5) + (1 - clamp(0, (0.58 - l) * 1000, 1)) *
+            max(l, 0.68)
+        )
+        c h
+    );
+    --thread-accent-edge: color-mix(in oklab, var(--thread-accent) 75%, var(--sidebar));
+    --thread-accent-text: oklch(
+      from var(--thread-accent-fill) clamp(0.18, (0.58 - l) * 1000, 0.985) 0 0
+    );
+    --thread-accent-muted-text: color-mix(
+      in oklab,
+      var(--thread-accent-text) 78%,
+      var(--thread-accent-fill)
+    );
+    --contrast-foreground: var(--thread-accent-text);
+    --contrast-sidebar-foreground: var(--thread-accent-text);
+    --contrast-muted-foreground: var(--thread-accent-muted-text);
+    --contrast-sidebar-muted-foreground: var(--thread-accent-muted-text);
+    --contrast-secondary-label: var(--thread-accent-muted-text);
+    --contrast-icon-muted: var(--thread-accent-muted-text);
+    --sidebar-icon-color: var(--thread-accent-muted-text);
+  }
+
+  .thread-accent:hover {
+    --thread-accent-strength: 48%;
+  }
+
+  /* The sidebar's own text colours, kept for status labels inside an accent row. Declared where
+     the contrast colours are, so a sidebar-scoped theme value is the one kept. */
+  :root,
+  [data-app-sidebar] {
+    --thread-accent-plain-foreground: var(--contrast-foreground);
+    --thread-accent-plain-sidebar-foreground: var(--contrast-sidebar-foreground);
+    --thread-accent-plain-muted-foreground: var(--contrast-muted-foreground);
+    --thread-accent-plain-sidebar-muted-foreground: var(--contrast-sidebar-muted-foreground);
+    --thread-accent-plain-secondary-label: var(--contrast-secondary-label);
+    --thread-accent-plain-icon-muted: var(--contrast-icon-muted);
+    --thread-accent-plain-sidebar-icon-color: var(--sidebar-icon-color);
+  }
+
+  /* Status colours are chosen for the plain sidebar, so on a fill they sit on a sidebar chip,
+     in the sidebar's text colours. */
+  .thread-accent .thread-accent-status {
+    --contrast-foreground: var(--thread-accent-plain-foreground);
+    --contrast-sidebar-foreground: var(--thread-accent-plain-sidebar-foreground);
+    --contrast-muted-foreground: var(--thread-accent-plain-muted-foreground);
+    --contrast-sidebar-muted-foreground: var(--thread-accent-plain-sidebar-muted-foreground);
+    --contrast-secondary-label: var(--thread-accent-plain-secondary-label);
+    --contrast-icon-muted: var(--thread-accent-plain-icon-muted);
+    --sidebar-icon-color: var(--thread-accent-plain-sidebar-icon-color);
+    border-radius: 0.25rem;
+    background-color: var(--sidebar);
+    padding-inline: 0.25rem;
+  }
+
+  .thread-accent.thread-accent-strong {
+    --thread-accent-strength: 62%;
+  }
+}
+
 /* Suppress all transitions during theme changes */
 .no-transitions,
 .no-transitions *,

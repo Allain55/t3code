@@ -478,7 +478,7 @@ describe("orchestration V2 contracts", () => {
 });
 
 describe("thread open stats", () => {
-  it("reads a thread whose open stats this build cannot read, without them", () => {
+  it("reads a thread whose open stats or appearance this build cannot read, without them", () => {
     const shell = {
       id: "thread-test",
       projectId: "project-test",
@@ -514,6 +514,15 @@ describe("thread open stats", () => {
     const opens = { openedAt: 1, score: 1, picks: [{ query: "upl", at: 1 }] };
     expect(decode({ ...shell, opens }).opens).toEqual(opens);
     expect(decode({ ...shell, opens: { openedAt: "2026-10-01", score: 1 } }).opens).toBeNull();
+
+    const appearance = { icon: { kind: "lucide", name: "rocket", color: "rose" }, color: "rose" };
+    expect(decode(shell).appearance).toBeUndefined();
+    expect(decode({ ...shell, appearance }).appearance).toEqual(appearance);
+    expect(decode({ ...shell, appearance: { color: "chartreuse" } }).appearance).toBeNull();
+    expect(
+      decode({ ...shell, appearance: { icon: { kind: "sticker", id: "x" }, color: "rose" } })
+        .appearance,
+    ).toEqual({ icon: null, color: "rose" });
   });
 });
 
