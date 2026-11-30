@@ -273,6 +273,8 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
+import { ThreadCustomizeHost } from "./sidebar/ThreadCustomizePopover";
+import { openThreadCustomize } from "./sidebar/threadCustomizeState";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -3360,6 +3362,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           projectByKey.get(`${thread.environmentId}:${thread.projectId}`)?.workspaceRoot ??
           null;
         const configLoaded = serverConfigs.has(thread.environmentId);
+        const supportsThreadAppearance =
+          serverConfigs.get(thread.environmentId)?.environment.capabilities.threadAppearance ===
+          true;
         const isRegeneratingTitle = thread.titleRegeneration != null;
         const isSettled = settledThreadKeysRef.current.has(threadKey);
         const isSnoozed = snoozedThreadKeysRef.current.has(threadKey);
@@ -3407,6 +3412,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ...(threadKey === routeThreadKey
                   ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
                   : {}),
+                canCustomize: supportsThreadAppearance,
                 supports: {
                   settlement: configLoaded,
                   snooze: configLoaded,
@@ -3491,6 +3497,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "rename":
             startThreadRename(threadRef, thread.title);
+            return;
+          case "customize":
+            openThreadCustomize(threadRef, position);
             return;
           case "share-guest":
             openGuestShareDialog(threadRef);
@@ -4497,6 +4506,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter isElectron={isElectron} />
+      <ThreadCustomizeHost />
     </SidebarFolderDrop>
   );
 }

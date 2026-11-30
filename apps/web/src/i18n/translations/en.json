@@ -23463,5 +23463,11 @@
   "db7510b9fd01d062": "Overrides",
   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
   "1c62629150f90c20": "All of this owner's repositories",
-  "d474542c17ada902": "Add override"
+  "d474542c17ada902": "Add override",
+  "139a07fcad8cba44": "Failed to customize thread",
+  "2578df498fa60c90": "Thread color",
+  "764401b752ff9b17": "Default color",
+  "aa0df4eab06f5182": "Letters",
+  "3c16eb58fc7d5272": "Customize thread",
+  "3ff5bdeee066ecd3": "Customize thread…"
 }

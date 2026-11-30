@@ -38,6 +38,17 @@ describe("V2 client presentation", () => {
     expect(changes).toBe(59 + 120);
   });
 
+  it("passes a thread's appearance through, and leaves it out when there is none", () => {
+    const appearance = {
+      icon: { kind: "monogram", text: "AB", color: "rose" },
+      color: "rose",
+    } as const;
+    expect(presentThreadShell(environmentId, { ...v2ThreadShell, appearance }).appearance).toEqual(
+      appearance,
+    );
+    expect(presentThreadShell(environmentId, v2ThreadShell)).not.toHaveProperty("appearance");
+  });
+
   it("moves a running thread with any question out of Working", () => {
     for (const capability of [{ blocking: false }, { blocking: true }, {}]) {
       const shell = presentThreadShell(environmentId, {

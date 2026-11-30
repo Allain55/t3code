@@ -261,6 +261,8 @@ export interface EnvironmentThreadShell {
    * local visited state they keep.
    */
   readonly lastVisitedAt?: string | null;
+  /** Absent from older servers and from threads that keep their project's look. */
+  readonly appearance?: import("@t3tools/contracts").OrchestrationV2ThreadAppearance;
   /** Server-tracked open history for search ranking. */
   readonly opens?: import("@t3tools/contracts").OrchestrationV2ThreadOpens | null;
   readonly titleRegeneration?: { readonly requestId: string; readonly startedAt: string } | null;
@@ -443,6 +445,7 @@ export function presentThreadShell(
     ...(thread.lastVisitedAt === undefined
       ? {}
       : { lastVisitedAt: nullableIso(thread.lastVisitedAt) }),
+    ...(thread.appearance == null ? {} : { appearance: thread.appearance }),
     opens: thread.opens ?? null,
     titleRegeneration:
       thread.titleRegeneration == null

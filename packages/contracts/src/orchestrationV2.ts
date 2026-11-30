@@ -92,7 +92,12 @@ import {
 } from "./providerPolicy.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { OrchestrationProjectShell } from "./orchestrationProject.ts";
-import { PROJECT_TRACKED_FOLDERS_MAX, ProjectIconOverride } from "./project.ts";
+import {
+  PROJECT_TRACKED_FOLDERS_MAX,
+  ProjectIconColor,
+  ProjectIconOverride,
+  ReceivedProjectIcon,
+} from "./project.ts";
 import {
   TurnTokenUsage,
   ToolActivitySurface,
@@ -551,6 +556,26 @@ const LenientThreadOpens = Schema.NullOr(OrchestrationV2ThreadOpens).pipe(
   Schema.catchDecoding(() => Effect.succeedSome(null)),
 );
 
+/** How the sidebar draws a thread: an accent colour and an icon in place of the project's. */
+export const OrchestrationV2ThreadAppearance = Schema.Struct({
+  icon: Schema.optional(Schema.NullOr(ReceivedProjectIcon)),
+  color: Schema.optional(ProjectIconColor),
+});
+export type OrchestrationV2ThreadAppearance = typeof OrchestrationV2ThreadAppearance.Type;
+
+/** In thread.metadata.update: an absent field is kept and null clears it. */
+export const OrchestrationV2ThreadAppearanceUpdate = Schema.Struct({
+  icon: Schema.optional(Schema.NullOr(ProjectIconOverride)),
+  color: Schema.optional(Schema.NullOr(ProjectIconColor)),
+});
+export type OrchestrationV2ThreadAppearanceUpdate =
+  typeof OrchestrationV2ThreadAppearanceUpdate.Type;
+
+// Appearance is cosmetic, so a colour or icon this build cannot read drops it instead of the thread.
+const LenientThreadAppearance = Schema.NullOr(OrchestrationV2ThreadAppearance).pipe(
+  Schema.catchDecoding(() => Effect.succeedSome(null)),
+);
+
 const OrchestrationV2LastTitleRegeneration = Schema.Struct({
   ...ThreadTitleRegenerationOutcome.fields,
   requestId: CommandId,
@@ -655,6 +680,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  /** Absent or null: the sidebar draws the thread with its project's icon. */
+  appearance: Schema.optional(LenientThreadAppearance),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2796,6 +2823,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  /** Absent or null: the sidebar draws the thread with its project's icon. */
+  appearance: Schema.optional(LenientThreadAppearance),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2885,6 +2914,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
   tags: OrchestrationV2ThreadShell.fields.tags,
   group: OrchestrationV2ThreadShell.fields.group,
+  appearance: OrchestrationV2ThreadShell.fields.appearance,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
@@ -3753,6 +3783,8 @@ export const OrchestrationV2Command = Schema.Union([
     limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecoveryUpdate)),
     /** Link (object) or unlink (null) a pull request; absent leaves it unchanged. */
     linkedPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
+    /** Null resets the thread's appearance; absent leaves it unchanged. */
+    appearance: Schema.optional(Schema.NullOr(OrchestrationV2ThreadAppearanceUpdate)),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request.link"),
