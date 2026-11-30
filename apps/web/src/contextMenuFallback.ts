@@ -321,6 +321,8 @@ export function showContextMenuFallback<T extends string>(
       // no focus; it still shows the chosen item highlighted.
       const held = menuStack.map((menu) => {
         const copy = menu.cloneNode(true) as HTMLDivElement;
+        // Not focusable: a press on it would move focus into a menu hidden from assistive tech.
+        copy.removeAttribute("tabindex");
         menu.replaceWith(copy);
         return copy;
       });

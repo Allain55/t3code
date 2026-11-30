@@ -147,6 +147,7 @@ it("keeps the menu on screen, out of the way, after choosing an action that hold
   expect(menu).not.toBeNull();
   expect(menu!.getAttribute("aria-hidden")).toBe("true");
   expect(menu!.dataset.contextMenuHeld).toBe("true");
+  expect(menu!.hasAttribute("tabindex")).toBe(false);
   expect([...menu!.querySelectorAll("button")].every((button) => button.disabled)).toBe(true);
   expect(menu!.querySelector('[data-context-menu-item="customize"]')).not.toBeNull();
   // Focus goes back to the opener, as on any choice, so the panel returns it there.
