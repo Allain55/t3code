@@ -34,6 +34,11 @@ export interface ContextMenuItem<T extends string = string> {
   iconImage?: string;
   separatorBefore?: boolean;
   checked?: boolean;
+  /**
+   * The web menu stays on screen, inert, after this item is chosen, until dismissHeldContextMenu()
+   * removes it, so a panel can open beside it. The native desktop menu closes as usual.
+   */
+  keepsMenuOpen?: boolean;
   children?: readonly ContextMenuItem<T>[];
 }
 
@@ -52,6 +57,7 @@ export interface ContextMenuItemSchemaType {
   readonly iconImage?: string;
   readonly separatorBefore?: boolean;
   readonly checked?: boolean;
+  readonly keepsMenuOpen?: boolean;
   readonly children?: readonly ContextMenuItemSchemaType[];
 }
 
@@ -66,6 +72,7 @@ export const ContextMenuItemSchema: Schema.Codec<ContextMenuItemSchemaType> = Sc
   iconImage: Schema.optionalKey(Schema.String),
   separatorBefore: Schema.optionalKey(Schema.Boolean),
   checked: Schema.optionalKey(Schema.Boolean),
+  keepsMenuOpen: Schema.optionalKey(Schema.Boolean),
   children: Schema.optionalKey(
     Schema.Array(
       Schema.suspend((): Schema.Codec<ContextMenuItemSchemaType> => ContextMenuItemSchema),

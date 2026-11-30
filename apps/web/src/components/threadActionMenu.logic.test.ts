@@ -93,6 +93,15 @@ describe("buildThreadActionMenuItems", () => {
     expect(ids(baseState)).not.toContain("customize");
     expect(ids({ ...baseState, canCustomize: true })).toContain("customize");
   });
+
+  it("keeps the menu open for Customize only where the panel opens beside it", () => {
+    const customize = (state: ThreadActionMenuState) =>
+      buildThreadActionMenuItems(state).find((item) => item.id === "customize");
+    expect(customize({ ...baseState, canCustomize: true })?.keepsMenuOpen).toBeUndefined();
+    expect(
+      customize({ ...baseState, canCustomize: true, customizeBesideMenu: true })?.keepsMenuOpen,
+    ).toBe(true);
+  });
 });
 
 describe("buildSidebarThreadMenuItems", () => {
@@ -104,6 +113,15 @@ describe("buildSidebarThreadMenuItems", () => {
     expect(ids(sidebarState)).not.toContain("customize");
     const withCustomize = ids({ ...sidebarState, canCustomize: true });
     expect(withCustomize[withCustomize.indexOf("rename") + 1]).toBe("customize");
+  });
+
+  it("keeps the sidebar menu open for Customize only where the panel opens beside it", () => {
+    const customize = (state: SidebarThreadMenuState) =>
+      buildSidebarThreadMenuItems(state).find((item) => item.id === "customize");
+    expect(customize({ ...sidebarState, canCustomize: true })?.keepsMenuOpen).toBeUndefined();
+    expect(
+      customize({ ...sidebarState, canCustomize: true, customizeBesideMenu: true })?.keepsMenuOpen,
+    ).toBe(true);
   });
 
   it("keeps guest sharing, copying and triage open to read-only clients", () => {

@@ -277,14 +277,22 @@ interface SubmenuSafePolygon {
 }
 
 let activeContextMenuDismiss: ((restoreFocus?: boolean) => void) | null = null;
+// A menu kept on screen after a `keepsMenuOpen` item was chosen. It no longer counts as open.
+let heldContextMenuRemove: (() => void) | null = null;
 
 export function isContextMenuOpen(): boolean {
   return activeContextMenuDismiss !== null;
 }
 
+// A held menu belongs to the panel beside it; only that panel or a new menu removes it.
 export function dismissContextMenu(restoreFocus = true): void {
   activeContextMenuDismiss?.(restoreFocus);
   activeContextMenuDismiss = null;
+}
+
+export function dismissHeldContextMenu(): void {
+  heldContextMenuRemove?.();
+  heldContextMenuRemove = null;
 }
 
 export function showContextMenuFallback<T extends string>(
@@ -295,6 +303,7 @@ export function showContextMenuFallback<T extends string>(
   minWidth?: number,
 ): Promise<T | null> {
   dismissContextMenu();
+  dismissHeldContextMenu();
   return new Promise<T | null>((resolve) => {
     // A thread pop-out's chat runs in this page, so the globals name the main window.
     const popout = focusedThreadPopout();
@@ -330,10 +339,7 @@ export function showContextMenuFallback<T extends string>(
 
     const dismiss = (restoreFocus = true) => cleanup(null, restoreFocus);
 
-    const cleanup = (result: T | null, restoreFocus = true) => {
-      if (isDisposed) {
-        return;
-      }
+    const detach = () => {
       isDisposed = true;
       stopSafePolygonFromLevel(0);
       if (activeContextMenuDismiss === dismiss) {
@@ -345,6 +351,76 @@ export function showContextMenuFallback<T extends string>(
       ownerDocument.removeEventListener("focusin", onFocusIn);
       view.removeEventListener("blur", onWindowBlur);
       menuButton?.setAttribute("aria-expanded", "false");
+    };
+
+    // Settles the menu like a choice but leaves it on screen for a panel opened beside it: hidden
+    // from assistive tech, its actions disabled, and below popovers so the panel is never covered.
+    const hold = (result: T, level: number) => {
+      if (isDisposed) {
+        return;
+      }
+      detach();
+      closeMenusFromLevel(level + 1);
+      // Back to the opener, as on any choice: the copy below would drop focus to the body, and
+      // the panel returns focus to where it was when it opened.
+      if (
+        isNodeWithinMenuStack(ownerDocument.activeElement, menuStack) &&
+        previouslyFocusedElement?.isConnected
+      ) {
+        previouslyFocusedElement.focus({ preventScroll: true });
+      }
+      // A copy carries none of the menu's listeners, so hovering it opens no submenu and moves
+      // no focus; it still shows the chosen item highlighted.
+      const held = menuStack.map((menu) => {
+        const copy = menu.cloneNode(true) as HTMLDivElement;
+        // Not focusable: a press on it would move focus into a menu hidden from assistive tech.
+        copy.removeAttribute("tabindex");
+        menu.replaceWith(copy);
+        return copy;
+      });
+      for (const menu of held) {
+        menu.setAttribute("aria-hidden", "true");
+        menu.dataset.contextMenuHeld = "true";
+        menu.style.zIndex = "49";
+        for (const button of menu.querySelectorAll("button")) button.disabled = true;
+      }
+      // A press on the held menu closes the panel, which removes the menu. Removed before the
+      // press ends, the click would land on whatever lies under it (a thread row), so the menu
+      // stays until the pointer is released and takes that click itself.
+      let pressed = false;
+      let removeOnRelease = false;
+      const remove = () => {
+        for (const menu of held) menu.remove();
+        view.removeEventListener("pointerup", onRelease, true);
+        view.removeEventListener("pointercancel", onRelease, true);
+      };
+      const onRelease = () => {
+        pressed = false;
+        if (removeOnRelease) setTimeout(remove);
+      };
+      for (const menu of held) {
+        menu.addEventListener("pointerdown", () => {
+          pressed = true;
+        });
+        menu.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        });
+      }
+      view.addEventListener("pointerup", onRelease, true);
+      view.addEventListener("pointercancel", onRelease, true);
+      heldContextMenuRemove = () => {
+        if (pressed) removeOnRelease = true;
+        else remove();
+      };
+      resolve(result);
+    };
+
+    const cleanup = (result: T | null, restoreFocus = true) => {
+      if (isDisposed) {
+        return;
+      }
+      detach();
       const shouldRestoreFocus =
         restoreFocus && isNodeWithinMenuStack(ownerDocument.activeElement, menuStack);
       for (const menu of menuStack) {
@@ -526,6 +602,7 @@ export function showContextMenuFallback<T extends string>(
         button.tabIndex = -1;
         button.setAttribute("role", "menuitem");
         button.setAttribute("aria-disabled", String(isDisabled));
+        button.dataset.contextMenuItem = item.id;
         const rowBase =
           "flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-left outline-none transition-colors sm:min-h-7 sm:text-sm min-h-8 text-base";
         button.className = isDisabled
@@ -742,7 +819,9 @@ export function showContextMenuFallback<T extends string>(
           } else {
             button.addEventListener("click", () => {
               stopSafePolygonFromLevel(level);
-              if (canDismissFromPointer) cleanup(item.id);
+              if (!canDismissFromPointer) return;
+              if (item.keepsMenuOpen === true) hold(item.id, level);
+              else cleanup(item.id);
             });
           }
         }

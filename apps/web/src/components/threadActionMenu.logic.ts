@@ -119,6 +119,8 @@ export interface ThreadActionMenuState {
   readonly groups?: ReadonlyArray<ThreadGroup>;
   /** The sidebar opens the appearance popover, on servers that keep a thread's appearance. */
   readonly canCustomize?: boolean;
+  /** Customize opens its panel beside the menu, which then stays on screen (web menu, wide view). */
+  readonly customizeBesideMenu?: boolean;
   readonly branch: string | null;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
@@ -476,7 +478,13 @@ export function buildSidebarThreadMenuItems(
         disabled: state.canRename === false,
       },
       ...(state.canCustomize
-        ? [{ id: "customize" as const, label: resolve(msg("Customize thread…")) }]
+        ? [
+            {
+              id: "customize" as const,
+              label: resolve(msg("Customize thread…")),
+              ...(state.customizeBesideMenu ? { keepsMenuOpen: true } : {}),
+            },
+          ]
         : []),
       ...(state.supports.titleRegeneration
         ? [
@@ -619,7 +627,14 @@ export function buildThreadActionMenuItems(
       separatorBefore: true,
     },
     ...(state.canCustomize
-      ? [{ id: "customize" as const, label: resolve(msg("Customize thread…")), icon: "palette" }]
+      ? [
+          {
+            id: "customize" as const,
+            label: resolve(msg("Customize thread…")),
+            icon: "palette",
+            ...(state.customizeBesideMenu ? { keepsMenuOpen: true } : {}),
+          },
+        ]
       : []),
     ...(state.supports.titleRegeneration
       ? [
