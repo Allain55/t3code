@@ -1277,6 +1277,29 @@ describe("Working shelf (beta)", () => {
       },
     );
 
+    it("arranges a newest-last Active list in the stored, newest-first key order", () => {
+      // Stored order a1 < a2 < a3, shown mirrored as a3, a2, a1; a1 is dragged to the top.
+      const plan = planSidebarThreadDrop({
+        activeKey: "a1",
+        activeSection: "active",
+        target: { section: "active", pinnedOrder: [], activeOrder: ["a1", "a3", "a2"] },
+        pinnedOrder: [],
+        pinnedKeysById: new Map(),
+        activeOrder: ["a3", "a2", "a1"],
+        activeKeysById: new Map([
+          ["a1", "f"],
+          ["a2", "m"],
+          ["a3", "t"],
+        ]),
+        activeOrderReversed: true,
+      });
+      expect(plan.kind).toBe("move-active");
+      if (plan.kind !== "move-active") return;
+      expect(plan.order).toEqual(["a1", "a3", "a2"]);
+      expect(plan.assignments.map(({ id }) => id)).toEqual(["a1"]);
+      expect(plan.assignments[0]!.orderKey > "t").toBe(true);
+    });
+
     it("arranges the rows it can write when another row's server cannot store an order", () => {
       const plan = planSidebarThreadDrop({
         activeKey: "a2",

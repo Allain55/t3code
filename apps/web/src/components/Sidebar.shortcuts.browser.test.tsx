@@ -8,6 +8,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
 import "~/components/ChatView";
+import { SIDEBAR_ACTIVE_NEWEST_LAST } from "~/components/Sidebar.logic";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
@@ -45,8 +46,15 @@ vi.mock(import("~/state/server"), async (original) => {
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
 
+// Equal threads sort by id, and the sidebar shows Active threads newest last, so the one that
+// sorts second is shown first.
+function threadsInSidebarOrder() {
+  const [a, b] = [threadWithHistory("thread-a", 1), threadWithHistory("thread-b", 1)];
+  return SIDEBAR_ACTIVE_NEWEST_LAST ? ([b, a] as const) : ([a, b] as const);
+}
+
 it("leaves thread shortcuts and their hints to the preview when their rules exclude it", async () => {
-  const [first, second] = [threadWithHistory("thread-a", 1), threadWithHistory("thread-b", 1)];
+  const [first, second] = threadsInSidebarOrder();
   using _environment = installFakeEnvironment([first, second]);
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
   __setClientSettingsForTests({
@@ -103,7 +111,7 @@ it("leaves thread shortcuts and their hints to the preview when their rules excl
 });
 
 it("waits on thread navigation shortcuts while a confirmation dialog is open", async () => {
-  const [first, second] = [threadWithHistory("thread-a", 1), threadWithHistory("thread-b", 1)];
+  const [first, second] = threadsInSidebarOrder();
   using _environment = installFakeEnvironment([first, second]);
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
   __setClientSettingsForTests({
