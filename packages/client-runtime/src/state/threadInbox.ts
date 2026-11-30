@@ -33,8 +33,20 @@ export function isThreadWorking(thread: WorkingThreadInput): boolean {
   return (
     threadRuntimeIsActive(thread.runtime) ||
     thread.runtime?.status === "idle" ||
-    thread.workingSideChats !== undefined
+    (thread.workingSideChats !== undefined && !ownRunFailed(thread))
   );
+}
+
+// A failure needs the user, so working side chats do not hold the thread in Working.
+const ownRunFailed = (thread: WorkingThreadInput) =>
+  thread.runtime?.lastError != null || thread.latestRun?.status === "failed";
+
+/**
+ * Whether a thread shows its working side chats as its status: they keep it working and it needs
+ * nothing from the user itself, so they take Done's place.
+ */
+export function showsWorkingSideChats(thread: WorkingThreadInput): boolean {
+  return thread.workingSideChats !== undefined && !ownRunFailed(thread) && isThreadWorking(thread);
 }
 
 /**

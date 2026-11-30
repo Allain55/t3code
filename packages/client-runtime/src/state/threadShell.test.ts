@@ -480,6 +480,42 @@ describe("v2 thread shell lists", () => {
     registry.dispose();
   });
 
+  it("updates a running parent's quiet shell when its side chats start and stop", () => {
+    const { registry, threads, snapshotAtom } = makeHarness();
+    const root = {
+      ...v2ThreadShell,
+      status: "running" as const,
+      activityRunStatus: "running" as const,
+      latestRunId: RunId.make("root-run"),
+      activeRunId: RunId.make("root-run"),
+    };
+    const sideChat = {
+      ...v2ThreadShell,
+      id: ThreadId.make("side-chat"),
+      status: "running" as const,
+      activityRunStatus: "running" as const,
+      latestRunId: RunId.make("side-chat-run"),
+      activeRunId: RunId.make("side-chat-run"),
+      lineage: {
+        ...v2ThreadShell.lineage,
+        parentThreadId: root.id,
+        relationshipToParent: "fork" as const,
+        sideChat: true,
+      },
+    };
+    const quiet = threads.quietThreadShellAtom({ environmentId, threadId: root.id });
+    const dispose = registry.mount(quiet);
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root] });
+    expect(registry.get(quiet)?.workingSideChats).toBeUndefined();
+    // Only the roll-up changes; the parent's own shell is the same streaming run.
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root, sideChat] });
+    expect(registry.get(quiet)?.workingSideChats?.count).toBe(1);
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root] });
+    expect(registry.get(quiet)?.workingSideChats).toBeUndefined();
+    dispose();
+    registry.dispose();
+  });
+
   it("brings a parent back from Working while a nested subagent waits for approval", () => {
     const { registry, threads, snapshotAtom } = makeHarness();
     const child = {

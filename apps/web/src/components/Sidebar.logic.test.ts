@@ -565,6 +565,10 @@ describe("resolveThreadStatusPill", () => {
     expect(
       resolveThreadStatusPill({ thread: { ...finished, runtime: baseThread.runtime } })?.label,
     ).toBe("Working");
+    // Cached side chat work goes stale like cached runs while the connection is lost.
+    const reconnecting = { ...finished, connectionPhase: "reconnecting" as const };
+    expect(resolveSidebarThreadStatus(reconnecting)).toBe("reconnecting");
+    expect(resolveThreadStatusPill({ thread: reconnecting })?.label).toBe("Reconnecting");
   });
 
   it("shows an active thread wait without a pulse and resumes Working when it ends", () => {
@@ -1877,6 +1881,18 @@ describe("resolveSidebarFolderDot", () => {
     expect(resolveSidebarFolderDot([{ ...unread, workingSideChats }])).toBe("working");
     expect(resolveSidebarFolderDot([{ ...idle, workingSideChats }, unread])).toBe("unread");
     expect(resolveSidebarFolderDot([{ ...limited, workingSideChats }])).toBe("attention");
+    // A thread waiting on its own work is quiet, but not while its side chats work.
+    const waiting = { ...idle, runtime: { ...runtime, status: "idle" as const } };
+    expect(resolveSidebarFolderDot([waiting])).toBeNull();
+    expect(resolveSidebarFolderDot([{ ...waiting, workingSideChats }])).toBe("working");
+    // A plan waiting for the user keeps its Done, so the dot stays unread.
+    const planReady = {
+      ...unread,
+      interactionMode: "plan" as const,
+      hasActionableProposedPlan: true,
+      workingSideChats,
+    };
+    expect(resolveSidebarFolderDot([planReady])).toBe("unread");
   });
 });
 

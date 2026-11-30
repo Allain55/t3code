@@ -91,6 +91,7 @@ import {
   resolveThreadListV2SnoozeMenuSelection,
   resolveThreadListV2SnoozePresets,
   threadHasUnseenCompletion,
+  resolveThreadListV2RowSideChats,
   resolveThreadListV2RowStatus,
   resolveThreadListV2Status,
   resolveThreadListV2ProviderStack,
@@ -185,6 +186,14 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListV2Status, StatusLabel>> =
     iconTintClassName: "accent-warning-foreground",
   },
 };
+function sideChatsStatusLabel(count: number): StatusLabel {
+  return {
+    label: msg("{count, plural, =1 {Side chat} other {{count} side chats}}", { count }),
+    icon: "bubble.left.and.bubble.right",
+    className: "text-adaptive-teal-700-300",
+    iconTintClassName: "accent-adaptive-teal-700-300",
+  };
+}
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg("Done", { $context: "thread status, turn finished" }),
   icon: "checkmark.circle",
@@ -224,13 +233,20 @@ function ThreadListV2Duration(props: {
 /** The status a row with `status` shows, or undefined when it shows none. */
 export function threadRowStatusLabel(
   status: ThreadListV2Status,
-  options: { readonly goalActive: boolean; readonly unread: boolean },
+  options: {
+    readonly goalActive: boolean;
+    readonly unread: boolean;
+    /** Working side chats, which take Done's place. */
+    readonly sideChats?: number | undefined;
+  },
 ): StatusLabel | undefined {
   const label = STATUS_LABEL_BY_STATUS[status];
   if (label && status === "working" && options.goalActive) {
     return { ...label, label: msg("Goal", { $context: "thread status, working toward a goal" }) };
   }
-  return label ?? (options.unread ? DONE_STATUS_LABEL : undefined);
+  if (label) return label;
+  if (options.sideChats !== undefined) return sideChatsStatusLabel(options.sideChats);
+  return options.unread ? DONE_STATUS_LABEL : undefined;
 }
 
 export type ThreadRowStatusValue =
@@ -990,9 +1006,11 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const status = resolveThreadListV2RowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
+  const sideChats = resolveThreadListV2RowSideChats(thread, status);
   const statusEntry = threadRowStatusLabel(status, {
     goalActive: thread.goal?.status === "active",
     unread: isUnread,
+    sideChats: sideChats?.count,
   });
   const statusLabel = statusEntry && {
     ...statusEntry,
@@ -1622,7 +1640,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                   ? resolveThreadWorkingStartedAt(thread)
                   : status === "waiting"
                     ? (thread.latestRun?.completedAt ?? null)
-                    : null,
+                    : (sideChats?.startedAt ?? null),
             }}
           />
         ) : undefined

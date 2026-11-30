@@ -135,7 +135,7 @@ export function threadRuntimeIsActive(runtime: ThreadStructureRuntime | null | u
 }
 
 export function resolveThreadConnectionStatus(
-  thread: Pick<EnvironmentThreadShell, "connectionPhase" | "runtime"> & {
+  thread: Pick<EnvironmentThreadShell, "connectionPhase" | "runtime" | "workingSideChats"> & {
     readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
   },
 ): "connecting" | "reconnecting" | "offline" | null {
@@ -144,7 +144,9 @@ export function resolveThreadConnectionStatus(
     !(
       thread.runtime?.status === "idle" &&
       backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
-    )
+    ) &&
+    // Working side chats are cached live state too.
+    thread.workingSideChats === undefined
   )
     return null;
   switch (thread.connectionPhase) {

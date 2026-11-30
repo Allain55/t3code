@@ -47,6 +47,7 @@ import type { SidebarThreadSummary, Thread } from "../types";
 import { normalizeSearchText } from "../lib/utils";
 import { isLatestRunSettled } from "../session-logic";
 import { THREAD_STATUS_TEXT } from "@t3tools/client-runtime/state/thread-activity-announcement";
+import { showsWorkingSideChats } from "@t3tools/client-runtime/state/thread-inbox";
 import { observeIntersection } from "../lib/observeIntersection";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@t3tools/client-runtime/clock";
 import { useDeadlinePassed } from "../hooks/useDeadline";
@@ -1092,18 +1093,15 @@ export function resolveSidebarFolderDot(
     return "attention";
   }
   if (statuses.has("failed")) return "failed";
-  // Rows show Done only for ready threads without working side chats; the dot follows them.
-  const ready = threads.filter((thread) => resolveSidebarRowStatus(thread) === "ready");
-  if (
-    ready.some((thread) => thread.workingSideChats === undefined && hasUnseenCompletion(thread))
-  ) {
-    return "unread";
-  }
-  if (
-    statuses.has("working") ||
-    statuses.has("preparing") ||
-    ready.some((thread) => thread.workingSideChats !== undefined)
-  ) {
+  // Rows show Done only for ready threads not showing side chats, so the dot follows the same rule.
+  const hasUnread = threads.some(
+    (thread) =>
+      resolveSidebarRowStatus(thread) === "ready" &&
+      !showsWorkingSideChats(thread) &&
+      hasUnseenCompletion(thread),
+  );
+  if (hasUnread) return "unread";
+  if (statuses.has("working") || statuses.has("preparing") || threads.some(showsWorkingSideChats)) {
     return "working";
   }
   return null;
@@ -1288,7 +1286,7 @@ export function resolveWorkingStartedAt(
   return resolveThreadWorkingStartedAt(thread);
 }
 
-/** Working side chats' colour: apart from Working's blue and Input's indigo. */
+/** Working side chats' colour, apart from Working's blue and Input's indigo. */
 export const SIDE_CHAT_STATUS_CLASS_NAME = "text-teal-700 dark:text-teal-300";
 
 export function resolveThreadStatusPill(input: {
@@ -1397,7 +1395,7 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
-  if (thread.workingSideChats !== undefined) {
+  if (thread.workingSideChats !== undefined && showsWorkingSideChats(thread)) {
     return {
       label: msg("{count, plural, =1 {Side chat} other {{count} side chats}}", {
         count: thread.workingSideChats.count,

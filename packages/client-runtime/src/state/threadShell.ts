@@ -237,20 +237,15 @@ function pendingSubagentRequestsByThread(
  * parent reads as finished while one still runs. One that asks the user rolls up as a request.
  */
 function workingSideChatsByParent(
-  environmentId: EnvironmentId,
   sideChatsByParent: ReadonlyMap<ThreadId, ReadonlyArray<OrchestrationV2ThreadShell>>,
-  subagentRequests: ReadonlyMap<ThreadId, PendingSubagentRequest>,
+  present: (thread: OrchestrationV2ThreadShell) => EnvironmentThreadShell,
 ): ReadonlyMap<ThreadId, WorkingSideChats> {
   let byParent: Map<ThreadId, WorkingSideChats> | undefined;
   for (const [parentId, sideChats] of sideChatsByParent) {
     let working: WorkingSideChats | undefined;
     for (const thread of sideChats) {
       if (thread.archivedAt !== null || thread.deletedAt !== null) continue;
-      const shell = presentThreadShell(
-        environmentId,
-        thread,
-        subagentRequests.get(thread.id) ?? null,
-      );
+      const shell = present(thread);
       if (!isThreadWorking(shell)) continue;
       // Waiting on commands counts from when its run ended, like a row's own Waiting.
       const startedAt =
@@ -514,10 +509,13 @@ export function createEnvironmentThreadShellAtoms(input: {
   const workingSideChatsAtom = Atom.family((environmentId: EnvironmentId) => {
     let previous: ReadonlyMap<ThreadId, WorkingSideChats> = EMPTY_WORKING_SIDE_CHATS;
     return Atom.make((get) => {
+      const requests = get(pendingSubagentRequestsAtom(environmentId));
+      const connectionPhase = get(input.connectionPhaseAtom(environmentId));
+      // The shared shell cache presents only the side chats a tick replaced.
       const next = workingSideChatsByParent(
-        environmentId,
         get(environmentSideChatsByParentAtom(environmentId)),
-        get(pendingSubagentRequestsAtom(environmentId)),
+        (thread) =>
+          scopedThread(environmentId, thread, requests, EMPTY_WORKING_SIDE_CHATS, connectionPhase),
       );
       if (
         previous.size === next.size &&

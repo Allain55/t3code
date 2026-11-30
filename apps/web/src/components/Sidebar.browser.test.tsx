@@ -321,10 +321,12 @@ describe("sidebar side chats", () => {
       screen.container.querySelector<HTMLElement>(`[data-thread-item$="${thread.id}"]`)!;
     await vi.waitFor(() => expect(row(finished)).not.toBeNull());
 
-    // A finished thread shows its side chat in its status's place, with a pulsing icon.
+    // A finished thread shows its side chat in its status's place, and names it for speech.
     expect(row(finished).textContent).toContain("Side chat");
     expect(row(finished).textContent).not.toContain("Working");
-    expect(row(finished).querySelector(".motion-safe\\:animate-status-pulse")).not.toBeNull();
+    expect(row(finished).querySelector("[data-sidebar-row]")?.getAttribute("aria-label")).toContain(
+      "1 side chat working",
+    );
     // A running thread keeps Working and shows its side chats beside it.
     expect(row(running).textContent).toContain("Working");
     expect(

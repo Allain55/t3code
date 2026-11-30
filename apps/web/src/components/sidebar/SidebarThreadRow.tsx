@@ -1,5 +1,8 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  asLaunchingThread,
+  showsWorkingSideChats,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
@@ -1003,7 +1006,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         icon: "woke" as const,
                         className: "text-warning-foreground",
                       }
-                    : thread.workingSideChats !== undefined
+                    : thread.workingSideChats !== undefined && showsWorkingSideChats(thread)
                       ? {
                           label: gt("{count, plural, =1 {Side chat} other {{count} side chats}}", {
                             count: thread.workingSideChats.count,
@@ -1032,20 +1035,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       : runStatus;
   const isWokeStatus = topStatus?.icon === "woke";
-  // Side chats working beside the row's own status show after it; Woke is a button, so they wait.
-  const sideChatsBesideStatus =
-    thread.workingSideChats !== undefined &&
-    topStatus !== null &&
-    topStatus.icon !== "sideChat" &&
-    topStatus.icon !== "woke"
-      ? {
+  const sideChatsWorking =
+    thread.workingSideChats === undefined
+      ? null
+      : {
           count: thread.workingSideChats.count,
           label: gt(
             "{count, plural, one {{count} side chat working} other {{count} side chats working}}",
             { count: thread.workingSideChats.count },
           ),
-        }
-      : null;
+        };
+  // Side chats working beside the row's own status show after it.
+  const sideChatsBesideStatus =
+    topStatus !== null && topStatus.icon !== "sideChat" ? sideChatsWorking : null;
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1280,7 +1282,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       ? gt("Pending")
       : topStatus === null
         ? null
-        : [topStatus.label, sideChatsBesideStatus?.label].filter(Boolean).join(", "),
+        : topStatus.icon === "sideChat"
+          ? (sideChatsWorking?.label ?? topStatus.label)
+          : [topStatus.label, sideChatsBesideStatus?.label].filter(Boolean).join(", "),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1584,6 +1588,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {runningSubagents}
       </SharedTooltipTrigger>
     ) : null;
+  const sideChatsBadgeContent =
+    sideChatsBesideStatus === null ? null : (
+      <>
+        <MessagesSquareIcon aria-hidden className={cn(SIDE_CHAT_ICON_CLASS_NAME, "size-3.5")} />
+        {sideChatsBesideStatus.count}
+      </>
+    );
   const sideChatsBadge =
     sideChatsBesideStatus === null ? null : (
       <span
@@ -1591,8 +1602,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         aria-label={sideChatsBesideStatus.label}
         className={cn("ml-0.5 inline-flex items-center gap-0.5", SIDE_CHAT_STATUS_CLASS_NAME)}
       >
-        <MessagesSquareIcon aria-hidden className={cn(SIDE_CHAT_ICON_CLASS_NAME, "size-3.5")} />
-        {sideChatsBesideStatus.count}
+        {sideChatsBadgeContent}
+      </span>
+    );
+  // Beside the Woke button, outside its status chip, so it takes a chip of its own.
+  const standaloneSideChatsBadge =
+    sideChatsBesideStatus === null ? null : (
+      <span
+        role="img"
+        aria-label={sideChatsBesideStatus.label}
+        className={cn(
+          "thread-accent-status ml-1 inline-flex items-center gap-0.5 font-medium",
+          SIDE_CHAT_STATUS_CLASS_NAME,
+        )}
+      >
+        {sideChatsBadgeContent}
       </span>
     );
   // The status takes the time's place, wherever the layout puts the time.
@@ -1600,28 +1624,31 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <PendingSyncLabel />
   ) : topStatus ? (
     isWokeStatus ? (
-      <SharedTooltipTrigger
-        holdPositionOnExit
-        render={
-          <button
-            type="button"
-            aria-label={gt("Dismiss Woke notification")}
-            onClick={handleAcknowledgeWokeClick}
-            className={cn(
-              "thread-accent-status inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              topStatus.className,
-            )}
-          >
-            <AlarmClockIcon aria-hidden className="size-4 shrink-0" />
-            <span role="status">{topStatus.label}</span>
-          </button>
-        }
-        label={
-          <>
-            <T>Dismiss Woke notification</T>
-          </>
-        }
-      />
+      <>
+        <SharedTooltipTrigger
+          holdPositionOnExit
+          render={
+            <button
+              type="button"
+              aria-label={gt("Dismiss Woke notification")}
+              onClick={handleAcknowledgeWokeClick}
+              className={cn(
+                "thread-accent-status inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                topStatus.className,
+              )}
+            >
+              <AlarmClockIcon aria-hidden className="size-4 shrink-0" />
+              <span role="status">{topStatus.label}</span>
+            </button>
+          }
+          label={
+            <>
+              <T>Dismiss Woke notification</T>
+            </>
+          }
+        />
+        {standaloneSideChatsBadge}
+      </>
     ) : (
       <span
         className={cn(
@@ -1936,27 +1963,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       {props.snoozeWakeLabelText}
                     </span>
                   ) : (inFolder ? isWokeStatus : isWoke) ? (
-                    <SharedTooltipTrigger
-                      holdPositionOnExit
-                      render={
-                        <button
-                          type="button"
-                          aria-label={gt("Dismiss Woke notification")}
-                          onClick={handleAcknowledgeWokeClick}
-                          className="thread-accent-status inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                        >
-                          <AlarmClockIcon aria-hidden className="size-3" />
-                          <span role="status">
-                            <T context="thread status: woke from snooze">Woke</T>
-                          </span>
-                        </button>
-                      }
-                      label={
-                        <>
-                          <T>Dismiss Woke notification</T>
-                        </>
-                      }
-                    />
+                    <>
+                      <SharedTooltipTrigger
+                        holdPositionOnExit
+                        render={
+                          <button
+                            type="button"
+                            aria-label={gt("Dismiss Woke notification")}
+                            onClick={handleAcknowledgeWokeClick}
+                            className="thread-accent-status inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          >
+                            <AlarmClockIcon aria-hidden className="size-3" />
+                            <span role="status">
+                              <T context="thread status: woke from snooze">Woke</T>
+                            </span>
+                          </button>
+                        }
+                        label={
+                          <>
+                            <T>Dismiss Woke notification</T>
+                          </>
+                        }
+                      />
+                      {standaloneSideChatsBadge}
+                    </>
                   ) : inFolder && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     <span
