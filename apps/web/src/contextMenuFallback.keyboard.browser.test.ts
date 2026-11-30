@@ -149,8 +149,9 @@ it("keeps the menu on screen, out of the way, after choosing an action that hold
   expect(menu!.dataset.contextMenuHeld).toBe("true");
   expect([...menu!.querySelectorAll("button")].every((button) => button.disabled)).toBe(true);
   expect(menu!.querySelector('[data-context-menu-item="customize"]')).not.toBeNull();
+  // Focus goes back to the opener, as on any choice, so the panel returns it there.
+  expect(document.activeElement).toBe(fixture.origin);
   // Held, it no longer answers keys or focus changes; only a dismissal removes it.
-  fixture.origin.focus();
   expect(press("Escape").defaultPrevented).toBe(false);
   expect(heldMenu()).not.toBeNull();
 
@@ -210,4 +211,18 @@ it("does not open submenus or take focus when the pointer moves over a held menu
   copy.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(document.querySelectorAll('[data-context-menu="true"]')).toHaveLength(1);
   expect(document.activeElement).not.toBe(copy);
+});
+
+it("leaves a held menu to its panel when the open menu is dismissed from elsewhere", async () => {
+  using _fixture = setup();
+  const held = showContextMenuFallback([
+    { id: "customize", label: "Customize…", keepsMenuOpen: true },
+  ]);
+  press("End");
+  press("Enter");
+  await expect(held).resolves.toBe("customize");
+  dismissContextMenu();
+  expect(heldMenu()).not.toBeNull();
+  dismissHeldContextMenu();
+  expect(heldMenu()).toBeNull();
 });

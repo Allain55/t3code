@@ -258,10 +258,10 @@ export function isContextMenuOpen(): boolean {
   return activeContextMenuDismiss !== null;
 }
 
+// A held menu belongs to the panel beside it; only that panel or a new menu removes it.
 export function dismissContextMenu(restoreFocus = true): void {
   activeContextMenuDismiss?.(restoreFocus);
   activeContextMenuDismiss = null;
-  dismissHeldContextMenu();
 }
 
 export function dismissHeldContextMenu(): void {
@@ -275,6 +275,7 @@ export function showContextMenuFallback<T extends string>(
   source?: ContextMenuSource,
 ): Promise<T | null> {
   dismissContextMenu();
+  dismissHeldContextMenu();
   return new Promise<T | null>((resolve) => {
     let focusedElement = document.activeElement;
     while (focusedElement?.shadowRoot?.activeElement) {
@@ -308,6 +309,14 @@ export function showContextMenuFallback<T extends string>(
       }
       detach();
       closeMenusFromLevel(level + 1);
+      // Back to the opener, as on any choice: the copy below would drop focus to the body, and
+      // the panel returns focus to where it was when it opened.
+      if (
+        isNodeWithinMenuStack(document.activeElement, menuStack) &&
+        previouslyFocusedElement?.isConnected
+      ) {
+        previouslyFocusedElement.focus({ preventScroll: true });
+      }
       // A copy carries none of the menu's listeners, so hovering it opens no submenu and moves
       // no focus; it still shows the chosen item highlighted.
       const held = menuStack.map((menu) => {

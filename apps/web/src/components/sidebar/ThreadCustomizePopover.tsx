@@ -17,7 +17,10 @@ export function ThreadCustomizeHost() {
   const threadGone = target?.open === true && thread === null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a thread deleted elsewhere closes the popover without onOpenChange; the shared target must close too, or rows keep hover cards off
   useEffect(() => {
-    if (threadGone) closeThreadCustomize();
+    if (!threadGone) return;
+    closeThreadCustomize();
+    // A panel that never opened will not finish closing, so its held menu goes here.
+    dismissHeldContextMenu();
   }, [threadGone]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- removes the context menu DOM that Customize kept on screen for this panel when the host unmounts
   useEffect(() => dismissHeldContextMenu, []);
