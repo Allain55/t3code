@@ -37,10 +37,10 @@ import {
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
-  activeThreadSortKey,
   getThreadSortTimestamp,
   pinOrderKeyBetween,
   planPinnedReorder,
+  sortActiveThreadsByOrderKey,
   sortThreads,
   toSortableTimestamp,
   type ThreadSortInput,
@@ -398,22 +398,73 @@ export function resolveSidebarReorderableThreadKeys(input: {
 }
 
 /**
- * A thread moved to the bottom of a newest-last Active list sorts as a thread opened at the drop:
- * below every thread there now, and above every thread opened later, which lands at the bottom as
- * new threads do. The usual key, before the newest thread, would stay below all of them.
+ * Stored order of a newest-last Active list: threads nobody arranged first, newest first, then the
+ * arranged ones by key. Shown reversed, a new thread always lands at the bottom, whatever keys
+ * earlier moves wrote, and arranged threads stay above in their order.
  */
-function placeAtNewestLastBottom(
-  assignments: ReadonlyArray<{ readonly id: string; readonly orderKey: string }>,
-  movedKey: string,
-  aboveKey: string | null | undefined,
-  now: string,
-) {
-  if (assignments.length !== 1 || assignments[0]!.id !== movedKey || aboveKey == null) {
-    return assignments;
+export function sortActiveForNewestLast<
+  T extends Parameters<typeof sortActiveThreadsByOrderKey>[0][number],
+>(threads: readonly T[]): T[] {
+  const sorted = sortActiveThreadsByOrderKey(threads);
+  return [
+    ...sorted.filter((thread) => thread.activeOrderKey == null),
+    ...sorted.filter((thread) => thread.activeOrderKey != null),
+  ];
+}
+
+/**
+ * Keys for a move in a newest-last Active list (`sortActiveForNewestLast`). Every row from the top
+ * down to the moved row, or to the lowest arranged row, ends up arranged; the unarranged rows
+ * below stay where new threads land. Null when a row that needs a key cannot be written.
+ */
+export function planNewestLastActiveMove(input: {
+  /** The rows as shown after the move, top first. */
+  readonly shown: readonly string[];
+  readonly movedId: string;
+  /** Stored keys, hidden rows included, so new keys avoid them. */
+  readonly arrangedKeysById: ReadonlyMap<string, string | null | undefined>;
+  readonly writable?: ReadonlySet<string> | undefined;
+}): ReadonlyArray<{ readonly id: string; readonly orderKey: string }> | null {
+  const { shown, movedId, arrangedKeysById, writable } = input;
+  const keyOf = (id: string) => (id === movedId ? null : (arrangedKeysById.get(id) ?? null));
+  const movedIndex = shown.indexOf(movedId);
+  if (movedIndex === -1) return [];
+  let cut = movedIndex;
+  shown.forEach((id, index) => {
+    if (keyOf(id) !== null) cut = Math.max(cut, index);
+  });
+  const stored = shown.slice(0, cut + 1).toReversed();
+  if (writable && stored.some((id) => keyOf(id) === null && !writable.has(id))) return null;
+  const inBlock = new Set(stored);
+  const reserved = new Set(
+    [...arrangedKeysById].flatMap(([id, key]) => (!inBlock.has(id) && key != null ? [key] : [])),
+  );
+  const assignments: Array<{ id: string; orderKey: string }> = [];
+  let low: string | null = null;
+  for (let index = 0; index < stored.length; index += 1) {
+    const id = stored[index]!;
+    const own = keyOf(id);
+    if (own !== null) {
+      low = own;
+      continue;
+    }
+    const high =
+      stored
+        .slice(index + 1)
+        .map(keyOf)
+        .find((key) => key !== null) ?? null;
+    let key = pinOrderKeyBetween(low, high);
+    while (key !== null && reserved.has(key)) key = pinOrderKeyBetween(key, high);
+    // Corrupt or out-of-order keys leave no room; the whole block gets fresh keys instead.
+    if (key === null) {
+      if (writable && stored.some((rowId) => !writable.has(rowId))) return null;
+      const hidden = [...arrangedKeysById].filter(([rowId]) => !inBlock.has(rowId));
+      return planPinnedReorder({ orderedIds: stored, keysById: new Map(hidden), movedId });
+    }
+    assignments.push({ id, orderKey: key });
+    low = key;
   }
-  const nowKey = activeThreadSortKey({ createdAt: now });
-  const orderKey = nowKey < aboveKey ? pinOrderKeyBetween(nowKey, aboveKey) : null;
-  return orderKey === null ? assignments : [{ id: movedKey, orderKey }];
+  return assignments;
 }
 
 export function planSidebarThreadDrop(input: {
@@ -432,8 +483,11 @@ export function planSidebarThreadDrop(input: {
   readonly activeTimeOrdered?: boolean;
   /** The Active rows are shown in reverse of their stored order (SIDEBAR_ACTIVE_NEWEST_LAST). */
   readonly activeOrderReversed?: boolean;
-  /** When the drop happens; a newest-last move to the bottom is placed as of then. */
-  readonly now?: string;
+  /**
+   * Stored Active keys, hidden rows included. With `activeOrderReversed`, moves follow
+   * `sortActiveForNewestLast`.
+   */
+  readonly activeArrangedKeysById?: ReadonlyMap<string, string | null | undefined>;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -509,18 +563,20 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const storedOrder = input.activeOrderReversed ? order.toReversed() : order;
-      const arranged = arrange(storedOrder, activeKeysById, activeReorderableKeys);
-      if (arranged === null) return { kind: "none" };
       const assignments =
-        input.activeOrderReversed && input.now !== undefined && storedOrder[0] === activeKey
-          ? placeAtNewestLastBottom(
-              arranged,
-              activeKey,
-              activeKeysById.get(storedOrder[1] ?? ""),
-              input.now,
-            )
-          : arranged;
+        input.activeOrderReversed && input.activeArrangedKeysById
+          ? planNewestLastActiveMove({
+              shown: order,
+              movedId: activeKey,
+              arrangedKeysById: input.activeArrangedKeysById,
+              writable: activeReorderableKeys,
+            })
+          : arrange(
+              input.activeOrderReversed ? order.toReversed() : order,
+              activeKeysById,
+              activeReorderableKeys,
+            );
+      if (assignments === null) return { kind: "none" };
       return {
         kind: "move-active",
         order,

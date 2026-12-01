@@ -259,9 +259,9 @@ const IMPLIED_KEY_WIDTH = 10;
 const IMPLIED_KEY_MAX_MS = 26 ** IMPLIED_KEY_WIDTH - 1;
 
 /**
- * Sort key for the Active section. A thread nobody arranged takes an implied key from its anchor
- * time, newest first, ahead of every arranged key; "0a" also beats the short leading-tier keys
- * ("0n", "0g") that moves above the newest thread wrote. A move only writes the moved thread.
+ * Sort key for the Active section. A thread nobody arranged takes an implied key from its
+ * anchor time, newest first, in a tier ahead of every arranged key. A move then only writes
+ * the moved thread, even beside threads whose server is offline.
  */
 export function activeThreadSortKey(thread: {
   readonly createdAt: string;
@@ -278,7 +278,7 @@ export function activeThreadSortKey(thread: {
     value = Math.floor(value / 26);
   }
   // A trailing "a" leaves no room to place a thread directly above this one.
-  return `${LEADING_ORDER_TIER}a${digits}n`;
+  return `${LEADING_ORDER_TIER}${digits}n`;
 }
 
 export function sortActiveThreadsByOrderKey<

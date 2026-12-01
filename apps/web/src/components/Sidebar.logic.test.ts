@@ -42,6 +42,8 @@ import {
   resolveSidebarFolderDot,
   sidebarFolderExpansionKeys,
   withoutRemovedCheckout,
+  planNewestLastActiveMove,
+  sortActiveForNewestLast,
 } from "./Sidebar.logic";
 import { m } from "../i18n/messages";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -1351,34 +1353,6 @@ describe("Working shelf (beta)", () => {
       expect(plan.assignments[0]!.orderKey > "t").toBe(true);
     });
 
-    it("keeps a thread moved to the bottom of a newest-last list above later new threads", () => {
-      const thread = (id: string, createdAt: string) => ({ id, createdAt });
-      const older = thread("older", "2026-03-01T09:00:00.000Z");
-      const newest = thread("newest", "2026-03-09T09:00:00.000Z");
-      const moved = thread("moved", "2026-02-01T09:00:00.000Z");
-      const keys = new Map([older, newest, moved].map((t) => [t.id, activeThreadSortKey(t)]));
-      const now = "2026-03-09T12:00:00.000Z";
-      // Shown newest last: moved, older, newest; moved is dragged below newest.
-      const plan = planSidebarThreadDrop({
-        activeKey: "moved",
-        activeSection: "active",
-        target: { section: "active", pinnedOrder: [], activeOrder: ["older", "newest", "moved"] },
-        pinnedOrder: [],
-        pinnedKeysById: new Map(),
-        activeOrder: ["moved", "older", "newest"],
-        activeKeysById: keys,
-        activeOrderReversed: true,
-        now,
-      });
-      expect(plan.kind).toBe("move-active");
-      if (plan.kind !== "move-active") return;
-      const key = plan.assignments.find(({ id }) => id === "moved")!.orderKey;
-      // Below the newest thread now, and above a thread opened later, which lands at the bottom.
-      expect(key < keys.get("newest")!).toBe(true);
-      const later = activeThreadSortKey(thread("later", "2026-03-09T12:01:00.000Z"));
-      expect(later < key).toBe(true);
-    });
-
     it("arranges the rows it can write when another row's server cannot store an order", () => {
       const plan = planSidebarThreadDrop({
         activeKey: "a2",
@@ -2075,5 +2049,145 @@ describe("filterSidebarV2VisibleThreads", () => {
     expect(
       filterSidebarV2VisibleThreads([left, archived], null, new Set()).map((entry) => entry.id),
     ).toEqual(["thread-left"]);
+  });
+});
+
+describe("newest-last Active order", () => {
+  interface Row {
+    readonly id: string;
+    readonly createdAt: string;
+    readonly activeOrderKey: string | null;
+  }
+  const row = (id: string, createdAt: string, activeOrderKey: string | null = null): Row => ({
+    id,
+    createdAt,
+    activeOrderKey,
+  });
+  const shown = (rows: readonly Row[]) =>
+    sortActiveForNewestLast(rows)
+      .toReversed()
+      .map((entry) => entry.id);
+  const move = (rows: readonly Row[], target: readonly string[], movedId: string) => {
+    const assignments = planNewestLastActiveMove({
+      shown: target,
+      movedId,
+      arrangedKeysById: new Map(rows.map((entry) => [entry.id, entry.activeOrderKey])),
+    });
+    if (assignments === null) return null;
+    const keys = new Map(assignments.map(({ id, orderKey }) => [id, orderKey]));
+    return rows.map((entry) => ({
+      ...entry,
+      activeOrderKey: keys.get(entry.id) ?? entry.activeOrderKey,
+    }));
+  };
+
+  // The shapes moves have written: short leading-tier keys, a plain key, and a key between
+  // two unarranged threads.
+  const arranged = [
+    row("a-plain", "2026-03-01T09:00:00.000Z", "j"),
+    row("a-late", "2026-03-02T09:00:00.000Z", "0t"),
+    row("a-early", "2026-03-03T09:00:00.000Z", "0e"),
+    row("a-tiny", "2026-03-04T09:00:00.000Z", "0aan"),
+    row("a-between", "2026-03-05T09:00:00.000Z", "0zrkjtgescn"),
+  ];
+  const older = row("older", "2026-03-08T09:00:00.000Z");
+  const newest = row("newest", "2026-03-09T09:00:00.000Z");
+
+  it("shows threads nobody arranged at the bottom, newest last, whatever keys moves wrote", () => {
+    expect(shown([...arranged, newest, older])).toEqual([
+      "a-plain",
+      "a-between",
+      "a-late",
+      "a-early",
+      "a-tiny",
+      "older",
+      "newest",
+    ]);
+    // A thread opened now lands at the very bottom.
+    const opened = row("opened", "2026-03-10T09:00:00.000Z");
+    expect(shown([...arranged, newest, older, opened]).at(-1)).toBe("opened");
+  });
+
+  it("keeps every move where it was dropped, and new threads still land below", () => {
+    const rows = [...arranged, older, newest];
+    const before = shown(rows);
+    expect(before).toEqual([
+      "a-plain",
+      "a-between",
+      "a-late",
+      "a-early",
+      "a-tiny",
+      "older",
+      "newest",
+    ]);
+    const moves: ReadonlyArray<readonly [string, readonly string[]]> = [
+      // Within the arranged rows.
+      ["a-early", ["a-plain", "a-early", "a-between", "a-late", "a-tiny", "older", "newest"]],
+      // Between the unarranged rows.
+      ["a-early", ["a-plain", "a-between", "a-late", "a-tiny", "older", "a-early", "newest"]],
+      // To the very bottom.
+      ["a-early", ["a-plain", "a-between", "a-late", "a-tiny", "older", "newest", "a-early"]],
+      // An unarranged row to the top.
+      ["newest", ["newest", "a-plain", "a-between", "a-late", "a-early", "a-tiny", "older"]],
+    ];
+    for (const [movedId, target] of moves) {
+      const after = move(rows, target, movedId);
+      expect(after, target.join()).not.toBeNull();
+      expect(shown(after!), target.join()).toEqual(target);
+      const opened = row("opened", "2026-03-10T09:00:00.000Z");
+      expect(shown([...after!, opened]).at(-1), target.join()).toBe("opened");
+    }
+  });
+
+  it("refuses a move that needs a key for a row it cannot write", () => {
+    const rows = [arranged[0]!, older, newest];
+    expect(
+      planNewestLastActiveMove({
+        // Below "older", which has no key and cannot get one.
+        shown: ["older", "newest", "a-plain"],
+        movedId: "a-plain",
+        arrangedKeysById: new Map(rows.map((entry) => [entry.id, entry.activeOrderKey])),
+        writable: new Set(["a-plain", "newest"]),
+      }),
+    ).toBeNull();
+  });
+
+  it("avoids the keys of hidden rows", () => {
+    const rows = [row("a", "2026-03-01T09:00:00.000Z", "j"), newest];
+    const hiddenKey = planNewestLastActiveMove({
+      shown: ["a", "newest", "moved"],
+      movedId: "moved",
+      arrangedKeysById: new Map([["a", "j"]]),
+    })!.find(({ id }) => id === "moved")!.orderKey;
+    const assignments = planNewestLastActiveMove({
+      shown: ["a", "newest", "moved"],
+      movedId: "moved",
+      arrangedKeysById: new Map([
+        ...rows.map((entry) => [entry.id, entry.activeOrderKey] as const),
+        ["hidden", hiddenKey],
+      ]),
+    })!;
+    expect(assignments.map(({ orderKey }) => orderKey)).not.toContain(hiddenKey);
+  });
+
+  it("moves a pinned thread to the bottom of a newest-last Active list", () => {
+    const plan = planSidebarThreadDrop({
+      activeKey: "pinned",
+      activeSection: "pinned",
+      target: { section: "active", pinnedOrder: [], activeOrder: ["a-plain", "older", "pinned"] },
+      pinnedOrder: ["pinned"],
+      pinnedKeysById: new Map([["pinned", "m"]]),
+      activeOrder: ["a-plain", "older"],
+      activeKeysById: new Map(),
+      activeOrderReversed: true,
+      activeArrangedKeysById: new Map([
+        ["a-plain", "j"],
+        ["older", null],
+      ]),
+    });
+    expect(plan.kind).toBe("move-active");
+    if (plan.kind !== "move-active") return;
+    expect(plan.unpin).toBe(true);
+    expect(plan.assignments.map(({ id }) => id).toSorted()).toEqual(["older", "pinned"]);
   });
 });
