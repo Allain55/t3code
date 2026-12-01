@@ -38,7 +38,9 @@ import {
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
   getThreadSortTimestamp,
+  pinOrderKeyBetween,
   planPinnedReorder,
+  sortActiveThreadsByOrderKey,
   sortThreads,
   toSortableTimestamp,
   type ThreadSortInput,
@@ -395,6 +397,80 @@ export function resolveSidebarReorderableThreadKeys(input: {
   return { draggableThreadKeys, activeReorderableThreadKeys };
 }
 
+/**
+ * Stored order of a newest-last Active list: threads nobody arranged first, newest first, then the
+ * arranged ones by key. Shown reversed, a new thread always lands at the bottom, whatever keys
+ * earlier moves wrote, and arranged threads stay above in their order.
+ */
+export function sortActiveForNewestLast<
+  T extends Parameters<typeof sortActiveThreadsByOrderKey>[0][number],
+>(threads: readonly T[]): T[] {
+  const sorted = sortActiveThreadsByOrderKey(threads);
+  return [
+    ...sorted.filter((thread) => thread.activeOrderKey == null),
+    ...sorted.filter((thread) => thread.activeOrderKey != null),
+  ];
+}
+
+/**
+ * Keys for a move in a newest-last Active list (`sortActiveForNewestLast`). Every row from the top
+ * down to the moved row, or to the lowest arranged row, ends up arranged; the unarranged rows
+ * below stay where new threads land. An unarranged row that cannot be written (its server is
+ * offline) stays unarranged and sinks below the moved row. Null when the moved row cannot be.
+ */
+export function planNewestLastActiveMove(input: {
+  /** The rows as shown after the move, top first. */
+  readonly shown: readonly string[];
+  readonly movedId: string;
+  /** Stored keys, hidden rows included, so new keys avoid them. */
+  readonly arrangedKeysById: ReadonlyMap<string, string | null | undefined>;
+  readonly writable?: ReadonlySet<string> | undefined;
+}): ReadonlyArray<{ readonly id: string; readonly orderKey: string }> | null {
+  const { shown, movedId, arrangedKeysById, writable } = input;
+  const keyOf = (id: string) => (id === movedId ? null : (arrangedKeysById.get(id) ?? null));
+  const movedIndex = shown.indexOf(movedId);
+  if (movedIndex === -1) return [];
+  let cut = movedIndex;
+  shown.forEach((id, index) => {
+    if (keyOf(id) !== null) cut = Math.max(cut, index);
+  });
+  if (writable && !writable.has(movedId)) return null;
+  const stored = shown
+    .slice(0, cut + 1)
+    .toReversed()
+    .filter((id) => !writable || keyOf(id) !== null || writable.has(id));
+  const inBlock = new Set(stored);
+  const reserved = new Set(
+    [...arrangedKeysById].flatMap(([id, key]) => (!inBlock.has(id) && key != null ? [key] : [])),
+  );
+  const assignments: Array<{ id: string; orderKey: string }> = [];
+  let low: string | null = null;
+  for (let index = 0; index < stored.length; index += 1) {
+    const id = stored[index]!;
+    const own = keyOf(id);
+    if (own !== null) {
+      low = own;
+      continue;
+    }
+    const high =
+      stored
+        .slice(index + 1)
+        .map(keyOf)
+        .find((key) => key !== null) ?? null;
+    let key = pinOrderKeyBetween(low, high);
+    while (key !== null && reserved.has(key)) key = pinOrderKeyBetween(key, high);
+    // Corrupt or out-of-order keys leave no room; the whole block gets fresh keys instead.
+    if (key === null) {
+      if (writable && stored.some((rowId) => !writable.has(rowId))) return null;
+      const hidden = [...arrangedKeysById].filter(([rowId]) => !inBlock.has(rowId));
+      return planPinnedReorder({ orderedIds: stored, keysById: new Map(hidden), movedId });
+    }
+    assignments.push({ id, orderKey: key });
+    low = key;
+  }
+  return assignments;
+}
+
 export function planSidebarThreadDrop(input: {
   readonly activeKey: string;
   readonly activeSection: SidebarSection;
@@ -409,8 +485,13 @@ export function planSidebarThreadDrop(input: {
   readonly activeKeysById: ReadonlyMap<string, string | null | undefined>;
   readonly activeReorderableKeys?: ReadonlySet<string>;
   readonly activeTimeOrdered?: boolean;
-  /** The Active rows are shown in reverse of their stored order (SIDEBAR_ACTIVE_NEWEST_LAST). */
-  readonly activeOrderReversed?: boolean;
+  /**
+   * The Active rows are shown newest last (SIDEBAR_ACTIVE_NEWEST_LAST), sorted by
+   * `sortActiveForNewestLast`; moves need every stored Active key, hidden rows included.
+   */
+  readonly activeNewestLast?:
+    | { readonly arrangedKeysById: ReadonlyMap<string, string | null | undefined> }
+    | undefined;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -486,11 +567,14 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const assignments = arrange(
-        input.activeOrderReversed ? order.toReversed() : order,
-        activeKeysById,
-        activeReorderableKeys,
-      );
+      const assignments = input.activeNewestLast
+        ? planNewestLastActiveMove({
+            shown: order,
+            movedId: activeKey,
+            arrangedKeysById: input.activeNewestLast.arrangedKeysById,
+            writable: activeReorderableKeys,
+          })
+        : arrange(order, activeKeysById, activeReorderableKeys);
       if (assignments === null) return { kind: "none" };
       return {
         kind: "move-active",

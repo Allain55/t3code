@@ -217,6 +217,7 @@ import {
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
   sidebarThreadKeyAtY,
+  sortActiveForNewestLast,
   sortInboxThreadsByReturn,
   sortPinnedThreadsForSidebar,
   sortThreadsForSidebar,
@@ -656,6 +657,9 @@ function useSidebarThreads(input: {
     pinnedKeysById: new Map(
       threads.map((thread) => [threadShellKey(thread), thread.pinOrderKey ?? null] as const),
     ),
+    activeArrangedKeysById: new Map(
+      threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
+    ),
     activeKeysById: new Map([
       ...threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
       ...activeThreads.map(
@@ -735,7 +739,9 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     ? sortWorkingThreadsBySend(active)
     : workingShelfEnabled
       ? sortInboxThreadsByReturn(active, inboxObservation.returnedAt)
-      : sortThreadsForSidebar(active);
+      : SIDEBAR_ACTIVE_NEWEST_LAST
+        ? sortActiveForNewestLast(active)
+        : sortThreadsForSidebar(active);
   // Folders preview each project's latest threads and keep them first.
   const sortedActive =
     SIDEBAR_ACTIVE_NEWEST_LAST && !sortActiveBySend
@@ -1410,6 +1416,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
     pinnedKeysById,
     activeKeysById,
+    activeArrangedKeysById,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -1516,6 +1523,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   // Folders keep the stored order (newest first) and their drafts on top.
   const activeNewestLast = SIDEBAR_ACTIVE_NEWEST_LAST && projectFolders === null;
+  const newestLastMoves = activeNewestLast
+    ? { arrangedKeysById: activeArrangedKeysById }
+    : undefined;
   // Newest last, drafts follow the Active rows, newest last too.
   const sidebarDraftIds = activeNewestLast ? draftIds.toReversed() : draftIds;
   // Jumps and traversal follow the rows as drawn. Search hides drafts, so they drop out while it
@@ -2194,7 +2204,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             activeKeysById,
             activeReorderableKeys: activeReorderableThreadKeys,
             activeTimeOrdered: workingShelfEnabled,
-            activeOrderReversed: activeNewestLast,
+            activeNewestLast: newestLastMoves,
           }).kind !== "none"
         );
       },
@@ -2229,7 +2239,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeKeysById,
       activeReorderableKeys: activeReorderableThreadKeys,
       activeTimeOrdered: workingShelfEnabled,
-      activeOrderReversed: activeNewestLast,
+      activeNewestLast: newestLastMoves,
     });
     if (plan.kind === "none") return;
     if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;
