@@ -171,6 +171,24 @@ export const LaunchEditorInput = Schema.Struct({
 });
 export type LaunchEditorInput = typeof LaunchEditorInput.Type;
 
+const isWebUrl = (url: string) => {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+/** A web address the server opens in its own machine's default browser. */
+export const OpenUrlInput = Schema.Struct({
+  url: TrimmedNonEmptyString.check(
+    Schema.isMaxLength(8_192),
+    Schema.makeFilter((url: string) => isWebUrl(url) || "Only http and https links open."),
+  ),
+});
+export type OpenUrlInput = typeof OpenUrlInput.Type;
+
 const remoteSchemeOf = (editor: EditorDefinition): string | undefined =>
   editor.remoteScheme ?? (editor.jetbrainsProductCode === undefined ? undefined : "jetbrains");
 

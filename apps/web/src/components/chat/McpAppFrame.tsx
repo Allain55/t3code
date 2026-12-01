@@ -40,6 +40,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { observeResize } from "~/lib/observeResize";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
+import { openWebUrl } from "~/browser/hostBrowser";
 
 const commandFailure = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
@@ -317,7 +318,7 @@ export function McpAppFrame(props: {
         if (document.activeElement !== frameRef.current || !navigator.userActivation?.isActive) {
           throw new McpAppHostRefusal({ message: "Links open only from a click in the app." });
         }
-        window.open(url, "_blank", "noopener,noreferrer");
+        await openWebUrl(url);
       },
       sendMessage: async (text) => {
         const send = readLive().props.onSendMessage;

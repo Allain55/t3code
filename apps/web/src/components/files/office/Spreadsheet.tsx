@@ -37,6 +37,7 @@ import {
 } from "./sheet-paint";
 import { externalUrl } from "./links";
 import { bufferedViewport, cachedViewport, retainCachedViewport } from "./sheet-viewport";
+import { openWebUrl } from "~/browser/hostBrowser";
 
 const isSupersededError = Schema.is(SupersededError);
 
@@ -604,7 +605,7 @@ function SpreadsheetGrid(props: {
       const url = safeExternalHyperlink(link);
       const safe = url && externalUrl(url);
       if (safe) {
-        window.open(safe, "_blank", "noopener,noreferrer");
+        void openWebUrl(safe);
         return;
       }
       const internal =
