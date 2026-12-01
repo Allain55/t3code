@@ -582,8 +582,7 @@ it.live.skipIf(windowsHost)("leaves the browser a link opener starts running", (
       Effect.provideService(HostProcess.Environment, env),
     );
     const pid = Number((yield* fileSystem.readFileString(pidFile)).trim());
-    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- no event marks a kill that must not come
-    yield* Effect.sleep("500 millis");
+    // The spawner's cleanup waits for a process group it ends, so a kill would have landed by now.
     const alive = yield* Effect.sync(() => {
       try {
         process.kill(pid, 0);
