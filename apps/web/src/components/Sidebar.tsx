@@ -227,6 +227,7 @@ import {
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
   sidebarThreadKeyAtY,
+  sortActiveForNewestLast,
   useSnoozeWakeClock,
   threadShortcutContext,
   useThreadJumpHintsVisible,
@@ -468,15 +469,18 @@ function deriveSidebarReorderKeys(input: {
     return {
       pinnedKeysById: EMPTY_ORDER_KEYS,
       activeKeysById: EMPTY_ORDER_KEYS,
+      activeArrangedKeysById: EMPTY_ORDER_KEYS,
       reorderableKeys: EMPTY_REORDERABLE_KEYS,
     };
   }
   const pinnedKeysById = new Map(
     input.threads.map((thread) => [threadShellKey(thread), thread.pinOrderKey ?? null] as const),
   );
-  const activeKeysById = new Map<string, string | null>(
+  // The keys moves wrote, before the derived ones fill the gaps: newest-last moves plan with these.
+  const activeArrangedKeysById = new Map<string, string | null>(
     input.threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
   );
+  const activeKeysById = new Map<string, string | null>(activeArrangedKeysById);
   for (const [thread, key] of activeSortKeys(
     input.activeThreads,
     input.workingShelfEnabled ? inboxActiveOrder(input.inboxReturnAt) : undefined,
@@ -491,7 +495,7 @@ function deriveSidebarReorderKeys(input: {
       reorderableKeys.add(key);
     }
   }
-  return { pinnedKeysById, activeKeysById, reorderableKeys };
+  return { pinnedKeysById, activeKeysById, activeArrangedKeysById, reorderableKeys };
 }
 
 function scrollSidebarToTop(content: HTMLElement | null) {
@@ -821,9 +825,13 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     SIDEBAR_ACTIVE_NEWEST_LAST &&
     !sortActiveBySend &&
     !partition.activeThreads.some((thread) => thread.group);
-  const activeThreads = activeOrderReversed
-    ? partition.activeThreads.toReversed()
+  // Newest last keeps threads no drag has arranged together, where new threads land. With Working
+  // on, Active is sorted by return, and a thread that returns lands at the bottom already.
+  const activeSortedNewestLast = activeOrderReversed && !workingShelfEnabled;
+  const storedActiveOrder = activeSortedNewestLast
+    ? sortActiveForNewestLast(partition.activeThreads)
     : partition.activeThreads;
+  const activeThreads = activeOrderReversed ? storedActiveOrder.toReversed() : storedActiveOrder;
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
@@ -835,6 +843,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
           }),
     draggableThreadKeys,
     activeOrderReversed,
+    activeSortedNewestLast,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
         ? activeThreads
@@ -1471,6 +1480,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedThreads,
     draggableThreadKeys,
     activeOrderReversed,
+    activeSortedNewestLast,
     activeThreads,
     workingThreads,
     snoozedThreads,
@@ -2645,17 +2655,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     connectedEnvironmentIds.map((environmentId) => ({ environmentId })),
     AuthOrchestrationOperateScope,
   );
-  const { pinnedKeysById, activeKeysById, reorderableKeys } = deriveSidebarReorderKeys({
-    enabled: dragState !== null,
-    threads: listedThreads,
-    activeThreads,
-    visibleThreads,
-    workingShelfEnabled,
-    inboxReturnAt,
-    draggableThreadKeys,
-    threadByKey,
-    operableEnvironments,
-  });
+  const { pinnedKeysById, activeKeysById, activeArrangedKeysById, reorderableKeys } =
+    deriveSidebarReorderKeys({
+      enabled: dragState !== null,
+      threads: listedThreads,
+      activeThreads,
+      visibleThreads,
+      workingShelfEnabled,
+      inboxReturnAt,
+      draggableThreadKeys,
+      threadByKey,
+      operableEnvironments,
+    });
+  const newestLastMoves = activeSortedNewestLast
+    ? { arrangedKeysById: activeArrangedKeysById }
+    : undefined;
   const draggedKey = dragState?.activeKey;
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
@@ -2713,6 +2727,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeOrder: activeKeys,
       activeKeysById,
       activeOrderReversed: activeNewestLast,
+      activeNewestLast: newestLastMoves,
     });
     // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
     if (
