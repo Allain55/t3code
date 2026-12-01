@@ -225,6 +225,7 @@ import {
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
   sidebarThreadKeyAtY,
+  sortActiveForNewestLast,
   useSnoozeWakeClock,
   threadShortcutContext,
   useThreadJumpHintsVisible,
@@ -682,6 +683,9 @@ function useSidebarThreads(input: {
     pinnedKeysById: new Map(
       threads.map((thread) => [threadShellKey(thread), thread.pinOrderKey ?? null] as const),
     ),
+    activeArrangedKeysById: new Map(
+      threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
+    ),
     activeKeysById: new Map([
       ...threads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null] as const),
       ...[
@@ -776,9 +780,13 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     SIDEBAR_ACTIVE_NEWEST_LAST &&
     !sortActiveBySend &&
     !partition.activeThreads.some((thread) => thread.group);
-  const activeThreads = activeOrderReversed
-    ? partition.activeThreads.toReversed()
+  // Newest last keeps threads no drag has arranged together, where new threads land. With Working
+  // on, Active is sorted by return, and a thread that returns lands at the bottom already.
+  const activeSortedNewestLast = activeOrderReversed && !workingShelfEnabled;
+  const storedActiveOrder = activeSortedNewestLast
+    ? sortActiveForNewestLast(partition.activeThreads)
     : partition.activeThreads;
+  const activeThreads = activeOrderReversed ? storedActiveOrder.toReversed() : storedActiveOrder;
   return {
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
@@ -790,6 +798,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
           }),
     draggableThreadKeys,
     activeOrderReversed,
+    activeSortedNewestLast,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
         ? activeThreads
@@ -1365,6 +1374,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedThreads,
     draggableThreadKeys,
     activeOrderReversed,
+    activeSortedNewestLast,
     activeThreads,
     workingThreads,
     snoozedThreads,
@@ -1397,6 +1407,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
     pinnedKeysById,
     activeKeysById,
+    activeArrangedKeysById,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -1555,6 +1566,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Folders, and Active while it lists a thread group, keep the stored order (newest first) and
   // their drafts on top.
   const activeNewestLast = activeOrderReversed;
+  const newestLastMoves = activeSortedNewestLast
+    ? { arrangedKeysById: activeArrangedKeysById }
+    : undefined;
   // Newest last, drafts follow the Active rows, newest last too.
   const sidebarDraftIds = activeNewestLast ? draftIds.toReversed() : draftIds;
   // Jumps and traversal follow the rows as drawn. Search hides drafts, so they drop out while it
@@ -2517,6 +2531,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeOrder: activeKeys,
       activeKeysById,
       activeOrderReversed: activeNewestLast,
+      activeNewestLast: newestLastMoves,
     });
     // A pin with no key goes to the top of Pinned, and the thread's group would go with it.
     if (
