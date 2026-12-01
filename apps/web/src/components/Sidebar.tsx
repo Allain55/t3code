@@ -1523,6 +1523,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   // Folders keep the stored order (newest first) and their drafts on top.
   const activeNewestLast = SIDEBAR_ACTIVE_NEWEST_LAST && projectFolders === null;
+  const newestLastMoves = activeNewestLast
+    ? { arrangedKeysById: activeArrangedKeysById }
+    : undefined;
   // Newest last, drafts follow the Active rows, newest last too.
   const sidebarDraftIds = activeNewestLast ? draftIds.toReversed() : draftIds;
   // Jumps and traversal follow the rows as drawn. Search hides drafts, so they drop out while it
@@ -2201,8 +2204,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             activeKeysById,
             activeReorderableKeys: activeReorderableThreadKeys,
             activeTimeOrdered: workingShelfEnabled,
-            activeOrderReversed: activeNewestLast,
-            activeArrangedKeysById,
+            activeNewestLast: newestLastMoves,
           }).kind !== "none"
         );
       },
@@ -2237,8 +2239,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeKeysById,
       activeReorderableKeys: activeReorderableThreadKeys,
       activeTimeOrdered: workingShelfEnabled,
-      activeOrderReversed: activeNewestLast,
-      activeArrangedKeysById,
+      activeNewestLast: newestLastMoves,
     });
     if (plan.kind === "none") return;
     if (plan.kind === "settle" && settlingThreadKeysRef.current.has(activeKey)) return;

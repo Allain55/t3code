@@ -415,7 +415,8 @@ export function sortActiveForNewestLast<
 /**
  * Keys for a move in a newest-last Active list (`sortActiveForNewestLast`). Every row from the top
  * down to the moved row, or to the lowest arranged row, ends up arranged; the unarranged rows
- * below stay where new threads land. Null when a row that needs a key cannot be written.
+ * below stay where new threads land. An unarranged row that cannot be written (its server is
+ * offline) stays unarranged and sinks below the moved row. Null when the moved row cannot be.
  */
 export function planNewestLastActiveMove(input: {
   /** The rows as shown after the move, top first. */
@@ -433,8 +434,11 @@ export function planNewestLastActiveMove(input: {
   shown.forEach((id, index) => {
     if (keyOf(id) !== null) cut = Math.max(cut, index);
   });
-  const stored = shown.slice(0, cut + 1).toReversed();
-  if (writable && stored.some((id) => keyOf(id) === null && !writable.has(id))) return null;
+  if (writable && !writable.has(movedId)) return null;
+  const stored = shown
+    .slice(0, cut + 1)
+    .toReversed()
+    .filter((id) => !writable || keyOf(id) !== null || writable.has(id));
   const inBlock = new Set(stored);
   const reserved = new Set(
     [...arrangedKeysById].flatMap(([id, key]) => (!inBlock.has(id) && key != null ? [key] : [])),
@@ -481,13 +485,13 @@ export function planSidebarThreadDrop(input: {
   readonly activeKeysById: ReadonlyMap<string, string | null | undefined>;
   readonly activeReorderableKeys?: ReadonlySet<string>;
   readonly activeTimeOrdered?: boolean;
-  /** The Active rows are shown in reverse of their stored order (SIDEBAR_ACTIVE_NEWEST_LAST). */
-  readonly activeOrderReversed?: boolean;
   /**
-   * Stored Active keys, hidden rows included. With `activeOrderReversed`, moves follow
-   * `sortActiveForNewestLast`.
+   * The Active rows are shown newest last (SIDEBAR_ACTIVE_NEWEST_LAST), sorted by
+   * `sortActiveForNewestLast`; moves need every stored Active key, hidden rows included.
    */
-  readonly activeArrangedKeysById?: ReadonlyMap<string, string | null | undefined>;
+  readonly activeNewestLast?:
+    | { readonly arrangedKeysById: ReadonlyMap<string, string | null | undefined> }
+    | undefined;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -563,19 +567,14 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const assignments =
-        input.activeOrderReversed && input.activeArrangedKeysById
-          ? planNewestLastActiveMove({
-              shown: order,
-              movedId: activeKey,
-              arrangedKeysById: input.activeArrangedKeysById,
-              writable: activeReorderableKeys,
-            })
-          : arrange(
-              input.activeOrderReversed ? order.toReversed() : order,
-              activeKeysById,
-              activeReorderableKeys,
-            );
+      const assignments = input.activeNewestLast
+        ? planNewestLastActiveMove({
+            shown: order,
+            movedId: activeKey,
+            arrangedKeysById: input.activeNewestLast.arrangedKeysById,
+            writable: activeReorderableKeys,
+          })
+        : arrange(order, activeKeysById, activeReorderableKeys);
       if (assignments === null) return { kind: "none" };
       return {
         kind: "move-active",

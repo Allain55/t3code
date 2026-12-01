@@ -1339,12 +1339,14 @@ describe("Working shelf (beta)", () => {
         pinnedOrder: [],
         pinnedKeysById: new Map(),
         activeOrder: ["a3", "a2", "a1"],
-        activeKeysById: new Map([
-          ["a1", "f"],
-          ["a2", "m"],
-          ["a3", "t"],
-        ]),
-        activeOrderReversed: true,
+        activeKeysById: new Map(),
+        activeNewestLast: {
+          arrangedKeysById: new Map([
+            ["a1", "f"],
+            ["a2", "m"],
+            ["a3", "t"],
+          ]),
+        },
       });
       expect(plan.kind).toBe("move-active");
       if (plan.kind !== "move-active") return;
@@ -2139,17 +2141,73 @@ describe("newest-last Active order", () => {
     }
   });
 
-  it("refuses a move that needs a key for a row it cannot write", () => {
+  it("lets a row it cannot write sink below the move instead of refusing it", () => {
     const rows = [arranged[0]!, older, newest];
+    const keysById = new Map(rows.map((entry) => [entry.id, entry.activeOrderKey]));
+    // Dropped below "older", which has no key and cannot get one: its server is offline.
+    const assignments = planNewestLastActiveMove({
+      shown: ["older", "newest", "a-plain"],
+      movedId: "a-plain",
+      arrangedKeysById: keysById,
+      writable: new Set(["a-plain", "newest"]),
+    });
+    expect(assignments?.map(({ id }) => id).toSorted()).toEqual(["a-plain", "newest"]);
+    const keys = new Map(assignments!.map(({ id, orderKey }) => [id, orderKey]));
+    const after = rows.map((entry) => ({
+      ...entry,
+      activeOrderKey: keys.get(entry.id) ?? entry.activeOrderKey,
+    }));
+    expect(shown(after)).toEqual(["newest", "a-plain", "older"]);
+    // A row it cannot move at all is refused.
     expect(
       planNewestLastActiveMove({
-        // Below "older", which has no key and cannot get one.
         shown: ["older", "newest", "a-plain"],
         movedId: "a-plain",
-        arrangedKeysById: new Map(rows.map((entry) => [entry.id, entry.activeOrderKey])),
-        writable: new Set(["a-plain", "newest"]),
+        arrangedKeysById: keysById,
+        writable: new Set(["newest"]),
       }),
     ).toBeNull();
+  });
+
+  it("gives the block fresh keys when equal keys leave no room", () => {
+    const rows = [
+      row("twin-1", "2026-03-01T09:00:00.000Z", "m"),
+      row("twin-2", "2026-03-02T09:00:00.000Z", "m"),
+      older,
+    ];
+    const target = ["twin-2", "older", "twin-1"];
+    const after = move(rows, target, "twin-1");
+    expect(after).not.toBeNull();
+    expect(shown(after!)).toEqual(target);
+  });
+
+  it("keeps random moves where they were dropped, with new threads still landing below", () => {
+    // A fixed-seed generator, so a failure replays.
+    let seed = 42;
+    const random = () => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed / 2_147_483_648;
+    };
+    const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
+    let rows: Row[] = [...arranged, older, newest];
+    for (let step = 0; step < 300; step += 1) {
+      if (random() < 0.2) {
+        const day = String(10 + Math.floor(step / 24)).padStart(2, "0");
+        const hour = String(step % 24).padStart(2, "0");
+        rows.push(row(`new-${step}`, `2026-03-${day}T${hour}:00:00.000Z`));
+        expect(shown(rows).at(-1)).toBe(`new-${step}`);
+        continue;
+      }
+      const before = shown(rows);
+      const movedId = pick(before);
+      const rest = before.filter((id) => id !== movedId);
+      const at = Math.floor(random() * (rest.length + 1));
+      const target = rest.toSpliced(at, 0, movedId);
+      const after = move(rows, target, movedId);
+      expect(after, `step ${step}`).not.toBeNull();
+      rows = after!;
+      expect(shown(rows), `step ${step}`).toEqual(target);
+    }
   });
 
   it("avoids the keys of hidden rows", () => {
@@ -2170,6 +2228,28 @@ describe("newest-last Active order", () => {
     expect(assignments.map(({ orderKey }) => orderKey)).not.toContain(hiddenKey);
   });
 
+  it("moves a settled thread to the bottom of a newest-last Active list", () => {
+    const plan = planSidebarThreadDrop({
+      activeKey: "settled",
+      activeSection: "settled",
+      target: { section: "active", pinnedOrder: [], activeOrder: ["a-plain", "older", "settled"] },
+      pinnedOrder: [],
+      pinnedKeysById: new Map(),
+      activeOrder: ["a-plain", "older"],
+      activeKeysById: new Map(),
+      activeNewestLast: {
+        arrangedKeysById: new Map([
+          ["a-plain", "j"],
+          ["older", null],
+        ]),
+      },
+    });
+    expect(plan.kind).toBe("move-active");
+    if (plan.kind !== "move-active") return;
+    expect(plan.unsettle).toBe(true);
+    expect(plan.assignments.map(({ id }) => id).toSorted()).toEqual(["older", "settled"]);
+  });
+
   it("moves a pinned thread to the bottom of a newest-last Active list", () => {
     const plan = planSidebarThreadDrop({
       activeKey: "pinned",
@@ -2179,11 +2259,12 @@ describe("newest-last Active order", () => {
       pinnedKeysById: new Map([["pinned", "m"]]),
       activeOrder: ["a-plain", "older"],
       activeKeysById: new Map(),
-      activeOrderReversed: true,
-      activeArrangedKeysById: new Map([
-        ["a-plain", "j"],
-        ["older", null],
-      ]),
+      activeNewestLast: {
+        arrangedKeysById: new Map([
+          ["a-plain", "j"],
+          ["older", null],
+        ]),
+      },
     });
     expect(plan.kind).toBe("move-active");
     if (plan.kind !== "move-active") return;
