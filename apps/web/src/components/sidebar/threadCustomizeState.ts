@@ -4,7 +4,7 @@ import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
-import { onNextContextMenuPanel } from "../../contextMenuFallback";
+import { commitContextMenuPanel, onNextContextMenuPanel } from "../../contextMenuFallback";
 
 export interface ThreadCustomizeTarget {
   readonly threadRef: ScopedThreadRef;
@@ -18,6 +18,8 @@ export interface ThreadCustomizeTarget {
   readonly preview?: boolean;
   /** Where focus goes back to when it closes. */
   readonly returnFocus?: HTMLElement | null;
+  /** A new one for each opening, so a panel chosen after its preview mounts afresh, focus and all. */
+  readonly openId: number;
 }
 
 // Closing keeps the target, so the panel stays drawn while the popover animates out.
@@ -26,15 +28,49 @@ export const threadCustomizeTargetAtom = Atom.make<ThreadCustomizeTarget | null>
   Atom.withLabel("thread-customize:target"),
 );
 
+let openCount = 0;
+
+// Choosing Customize gives focus back to the menu's opener, which is where it returns on close.
+// Nothing focused (the body) is no place to return to.
+function focusedElement(): HTMLElement | null {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+}
+
 export function openThreadCustomize(
   threadRef: ScopedThreadRef,
   point: { readonly x: number; readonly y: number },
 ): void {
-  // Choosing Customize gave focus back to the menu's opener, so that is where it returns. A
-  // panel that opened as a preview took no focus, and would hand it to the menu item it opened
-  // from, which is gone by then.
-  const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  appAtomRegistry.set(threadCustomizeTargetAtom, { threadRef, point, open: true, returnFocus });
+  const target = appAtomRegistry.get(threadCustomizeTargetAtom);
+  // The pointer moved into the preview, which became the panel already (see
+  // enterThreadCustomizePreview); it stays as it is.
+  if (
+    target?.open &&
+    target.preview &&
+    target.threadRef.environmentId === threadRef.environmentId &&
+    target.threadRef.threadId === threadRef.threadId
+  ) {
+    appAtomRegistry.set(threadCustomizeTargetAtom, { ...target, preview: false });
+    return;
+  }
+  appAtomRegistry.set(threadCustomizeTargetAtom, {
+    threadRef,
+    point,
+    open: true,
+    returnFocus: focusedElement(),
+    openId: (openCount += 1),
+  });
+}
+
+/**
+ * The pointer moved into the preview: Customize is chosen in the menu, which gives focus back to
+ * its opener, and focus moves into the panel, so leaving the panel closes it as usual.
+ */
+export function enterThreadCustomizePreview(panel: HTMLElement): void {
+  const target = appAtomRegistry.get(threadCustomizeTargetAtom);
+  if (!target?.open || !target.preview || !commitContextMenuPanel()) return;
+  appAtomRegistry.set(threadCustomizeTargetAtom, { ...target, returnFocus: focusedElement() });
+  panel.focus({ preventScroll: true });
 }
 
 /** Shows the panel beside the next menu's Customize item while the pointer rests on it. */
@@ -49,6 +85,7 @@ export function previewThreadCustomizeFromNextMenu(
         point,
         open: true,
         preview: true,
+        openId: (openCount += 1),
       });
       return;
     }

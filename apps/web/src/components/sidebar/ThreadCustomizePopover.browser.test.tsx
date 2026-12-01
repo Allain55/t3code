@@ -146,11 +146,13 @@ it("chooses Customize when the pointer moves into its panel, which then stays", 
   await expect.element(panel()).toBeVisible();
   await userEvent.hover(panel());
   await expect(chosen).resolves.toBe("customize");
-  // What the sidebar does with the choice.
+  // Focus is in the panel, so leaving it closes it as a chosen panel does.
+  expect(panel().element().contains(document.activeElement)).toBe(true);
+  const shownPanel = panel().element();
+  // What the sidebar does with the choice: the same panel stays.
   await act(() => openThreadCustomize(threadRef, point));
-  expect(target()).toMatchObject({ open: true });
-  expect(target()?.preview).toBeUndefined();
-  await expect.element(panel()).toBeVisible();
+  expect(target()).toMatchObject({ open: true, preview: false });
+  expect(panel().element()).toBe(shownPanel);
   expect(document.querySelector("[data-context-menu-held]")).not.toBeNull();
 
   await userEvent.click(page.getByRole("button", { name: "Done" }));
@@ -158,4 +160,63 @@ it("chooses Customize when the pointer moves into its panel, which then stays", 
   await vi.waitFor(() => expect(document.querySelector("[data-context-menu]")).toBeNull());
   // Back where the menu was opened from, not lost with the menu item the panel opened beside.
   expect(document.activeElement).toBe(opener);
+});
+
+it("puts focus in Name when Customize is clicked while its preview shows", async () => {
+  using _fixture = setup();
+  await page.viewport(1280, 800);
+  await using _screen = await render(host);
+  previewThreadCustomizeFromNextMenu(threadRef, point);
+  const chosen = showContextMenuFallback(menuItems, point);
+
+  await userEvent.hover(menuItem("customize"));
+  await expect.element(panel()).toBeVisible();
+  await userEvent.click(menuItem("customize"));
+  await expect(chosen).resolves.toBe("customize");
+  await act(() => openThreadCustomize(threadRef, point));
+  await expect.element(nameField()).toHaveFocus();
+  expect(target()?.preview).toBeUndefined();
+});
+
+it("leaves focus where the user clicked when they leave a panel the pointer opened", async () => {
+  using _fixture = setup();
+  await page.viewport(1280, 800);
+  await using _screen = await render(host);
+  const opener = document.createElement("button");
+  opener.textContent = "Thread row";
+  const composer = document.createElement("input");
+  composer.setAttribute("aria-label", "Composer");
+  composer.style.cssText = "position:fixed;left:1000px;top:600px;";
+  document.body.append(opener, composer);
+  using _elements = { [Symbol.dispose]: () => [opener, composer].forEach((node) => node.remove()) };
+  opener.focus();
+  previewThreadCustomizeFromNextMenu(threadRef, point);
+  const chosen = showContextMenuFallback(menuItems, point);
+
+  await userEvent.hover(menuItem("customize"));
+  await expect.element(panel()).toBeVisible();
+  await userEvent.hover(panel());
+  await expect(chosen).resolves.toBe("customize");
+  await act(() => openThreadCustomize(threadRef, point));
+
+  await userEvent.click(composer);
+  await expect.element(panel()).not.toBeInTheDocument();
+  expect(document.activeElement).toBe(composer);
+});
+
+it("sends focus nowhere new when nothing had focus as it opened", async () => {
+  using _fixture = setup();
+  await using _screen = await render(host);
+  const first = document.createElement("button");
+  first.textContent = "First on the page";
+  document.body.prepend(first);
+  using _first = { [Symbol.dispose]: () => first.remove() };
+  (document.activeElement as HTMLElement | null)?.blur();
+
+  await act(() => openThreadCustomize(threadRef, point));
+  expect(target()?.returnFocus).toBeNull();
+  await expect.element(nameField()).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(panel()).not.toBeInTheDocument();
+  expect(document.activeElement).not.toBe(first);
 });

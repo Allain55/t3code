@@ -303,9 +303,14 @@ export function onNextContextMenuPanel(listener: (itemId: string | null) => void
   nextContextMenuPanel = listener;
 }
 
-/** The pointer reached the panel: choose its item, holding the menu as choosing it would. */
-export function commitContextMenuPanel(): void {
-  activeContextMenuPanelCommit?.();
+/**
+ * The pointer reached the panel: choose its item, holding the menu as choosing it would, and
+ * leave the panel to the caller. False when no menu shows a panel.
+ */
+export function commitContextMenuPanel(): boolean {
+  if (activeContextMenuPanelCommit === null) return false;
+  activeContextMenuPanelCommit();
+  return true;
 }
 
 export function showContextMenuFallback<T extends string>(
@@ -408,7 +413,7 @@ export function showContextMenuFallback<T extends string>(
     };
 
     const commitPanel = () => {
-      if (panel?.shown) hold(panel.id, panel.level);
+      if (panel?.shown) hold(panel.id, panel.level, true);
     };
 
     const detach = () => {
@@ -425,11 +430,13 @@ export function showContextMenuFallback<T extends string>(
 
     // Settles the menu like a choice but leaves it on screen for a panel opened beside it: hidden
     // from assistive tech, its actions disabled, and below popovers so the panel is never covered.
-    const hold = (result: T, level: number) => {
+    // `keepPanel`: the pointer reached the panel, which stays. Chosen by click or key, the panel
+    // closes and the caller opens it afresh, with focus inside.
+    const hold = (result: T, level: number, keepPanel = false) => {
       if (isDisposed) {
         return;
       }
-      closePanel(panel?.id === result);
+      closePanel(keepPanel);
       detach();
       closeMenusFromLevel(level + 1);
       // Back to the opener, as on any choice: the copy below would drop focus to the body, and
@@ -817,7 +824,10 @@ export function showContextMenuFallback<T extends string>(
             });
             if (item.keepsMenuOpen === true) {
               button.addEventListener("mouseleave", (event) => {
-                if (panel?.trigger === button && panel.shown) startAim(event);
+                if (panel?.trigger !== button) return;
+                // A pointer that only passed over the item gets no panel later.
+                if (panel.shown) startAim(event);
+                else closePanel();
               });
             }
             button.addEventListener("click", () => {

@@ -3,10 +3,14 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useGT } from "gt-react";
 import { lazy, Suspense, useEffect } from "react";
 
-import { commitContextMenuPanel, dismissHeldContextMenu } from "../../contextMenuFallback";
+import { dismissHeldContextMenu } from "../../contextMenuFallback";
 import { useThreadShell } from "../../state/entities";
 import { Popover, PopoverPopup } from "../ui/popover";
-import { closeThreadCustomize, threadCustomizeTargetAtom } from "./threadCustomizeState";
+import {
+  closeThreadCustomize,
+  enterThreadCustomizePreview,
+  threadCustomizeTargetAtom,
+} from "./threadCustomizeState";
 
 const ThreadCustomizePanel = lazy(() => import("./ThreadCustomizePanel"));
 
@@ -39,8 +43,12 @@ export function ThreadCustomizeHost() {
   };
   // A preview leaves focus in the menu, which closes when focus leaves it.
   const preview = target.preview === true;
+  // Back to where the menu opened, not to the menu item a preview opened beside, which is gone.
+  // Focus the user moved on (a click into the composer) stays there, as Base UI leaves it.
+  const returnFocus = () => (target.returnFocus?.isConnected ? target.returnFocus : true);
   return (
     <Popover
+      key={target.openId}
       open={target.open && thread !== null}
       onOpenChange={(open) => {
         if (!open) closeThreadCustomize();
@@ -56,12 +64,12 @@ export function ThreadCustomizeHost() {
         align="start"
         sideOffset={menuItem() === null ? 8 : 4}
         initialFocus={preview ? false : undefined}
-        finalFocus={
-          preview ? false : () => (target.returnFocus?.isConnected ? target.returnFocus : true)
-        }
+        finalFocus={preview ? false : returnFocus}
         // Reaching the panel chooses Customize, as moving into a submenu stays in it; the menu
         // finds the panel by this mark, to keep it open for a pointer on its way there.
-        onPointerEnter={preview ? commitContextMenuPanel : undefined}
+        onPointerEnter={
+          preview ? (event) => enterThreadCustomizePreview(event.currentTarget) : undefined
+        }
         data-context-menu-panel=""
         padding="compact"
         width="md"

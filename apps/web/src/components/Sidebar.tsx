@@ -271,6 +271,7 @@ import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { ThreadCustomizeHost } from "./sidebar/ThreadCustomizePopover";
 import {
+  closeThreadCustomize,
   openThreadCustomize,
   previewThreadCustomizeFromNextMenu,
 } from "./sidebar/threadCustomizeState";
@@ -2800,9 +2801,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 projectRef.projectId === thread.projectId,
             ),
           ) ?? null;
-        // Beside the menu, Customize opens on hover like a submenu; only where it may change the
-        // thread, so a refused permission check never follows a panel that already opened.
-        if (supportsThreadAppearance && !isMobile && canOperateThreads([thread])) {
+        // Beside the web menu, Customize opens on hover like a submenu; only where it may change
+        // the thread, so a refused permission check never follows a panel that already opened.
+        if (
+          supportsThreadAppearance &&
+          !isMobile &&
+          !window.desktopBridge &&
+          canOperateThreads([thread])
+        ) {
           previewThreadCustomizeFromNextMenu(threadRef, position);
         }
         const clicked = await settlePromise(() =>
@@ -2860,6 +2866,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ) {
           // Customize keeps its menu on screen for the panel, which will not open now.
           dismissHeldContextMenu();
+          closeThreadCustomize();
           return;
         }
         if (clicked.value?.startsWith("snooze:")) {

@@ -113,20 +113,44 @@ it("chooses the item and holds the menu, panel and all, once the pointer reaches
   using fixture = setup();
   const result = showContextMenuFallback(items, at);
   // Before the panel shows there is nothing to reach.
-  commitContextMenuPanel();
+  expect(commitContextMenuPanel()).toBe(false);
   expect(isContextMenuOpen()).toBe(true);
 
   hover("customize");
   vi.advanceTimersByTime(150);
-  commitContextMenuPanel();
+  expect(commitContextMenuPanel()).toBe(true);
   await expect(result).resolves.toBe("customize");
   // The caller now opens the same panel as the chosen item's; the menu does not close it.
   expect(fixture.panel).toHaveBeenCalledTimes(1);
   const held = document.querySelector<HTMLElement>("[data-context-menu-held]");
   expect(held?.querySelector('[data-context-menu-item="customize"]')).not.toBeNull();
   expect(document.activeElement).toBe(fixture.origin);
-  commitContextMenuPanel();
+  expect(commitContextMenuPanel()).toBe(false);
   expect(fixture.panel).toHaveBeenCalledTimes(1);
+});
+
+it("closes the panel when the item is chosen by click or key, for the caller to open afresh", async () => {
+  using fixture = setup();
+  const result = showContextMenuFallback(items, at);
+  hover("customize");
+  vi.advanceTimersByTime(150);
+  expect(document.activeElement).toBe(liveItem("customize"));
+  press("Enter");
+  await expect(result).resolves.toBe("customize");
+  expect(fixture.panel).toHaveBeenLastCalledWith(null);
+  expect(document.querySelector("[data-context-menu-held]")).not.toBeNull();
+});
+
+it("gives a pointer that leaves the item before its panel shows no panel later", () => {
+  using fixture = setup();
+  void showContextMenuFallback(items, at);
+  hover("customize");
+  vi.advanceTimersByTime(100);
+  const item = box("customize");
+  mouse("mouseleave", "customize", item.right + 2, item.top + 10);
+  vi.advanceTimersByTime(1_000);
+  expect(fixture.panel).not.toHaveBeenCalled();
+  expect(isContextMenuOpen()).toBe(true);
 });
 
 it("closes the panel for a submenu, for keys moving on, and with the menu", async () => {
@@ -195,7 +219,7 @@ it("chooses the item when the crossing pointer reaches the panel", async () => {
   const result = showContextMenuFallback(items, at);
   using _panel = drawPanel();
   leaveTowardsPanel(fixture);
-  commitContextMenuPanel();
+  expect(commitContextMenuPanel()).toBe(true);
   await expect(result).resolves.toBe("customize");
   vi.advanceTimersByTime(1_000);
   expect(fixture.panel).toHaveBeenCalledTimes(1);
