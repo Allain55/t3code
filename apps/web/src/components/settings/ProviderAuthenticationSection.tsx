@@ -19,7 +19,7 @@ import { CopyIcon } from "lucide-react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { isWebUrl } from "../../browser/webUrl";
-import { ensureLocalApi } from "../../localApi";
+import { ensureLocalApi, openInNewTab } from "../../localApi";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -165,6 +165,8 @@ export function ProviderAuthenticationSection({
         return;
       }
       if (pending) pending.location.href = url;
+      // A web sign-in can return to this app's address, so it stays in this browser.
+      else if (!window.desktopBridge) openInNewTab(url);
       else await ensureLocalApi().shell.openExternal(url);
       setError(null);
     } catch {
