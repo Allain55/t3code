@@ -270,7 +270,10 @@ import {
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { ThreadCustomizeHost } from "./sidebar/ThreadCustomizePopover";
-import { openThreadCustomize } from "./sidebar/threadCustomizeState";
+import {
+  openThreadCustomize,
+  previewThreadCustomizeFromNextMenu,
+} from "./sidebar/threadCustomizeState";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
@@ -2797,6 +2800,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 projectRef.projectId === thread.projectId,
             ),
           ) ?? null;
+        // Beside the menu, Customize opens on hover like a submenu; only where it may change the
+        // thread, so a refused permission check never follows a panel that already opened.
+        if (supportsThreadAppearance && !isMobile && canOperateThreads([thread])) {
+          previewThreadCustomizeFromNextMenu(threadRef, position);
+        }
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildThreadActionMenuItems({

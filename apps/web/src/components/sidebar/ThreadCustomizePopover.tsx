@@ -3,7 +3,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useGT } from "gt-react";
 import { lazy, Suspense, useEffect } from "react";
 
-import { dismissHeldContextMenu } from "../../contextMenuFallback";
+import { commitContextMenuPanel, dismissHeldContextMenu } from "../../contextMenuFallback";
 import { useThreadShell } from "../../state/entities";
 import { Popover, PopoverPopup } from "../ui/popover";
 import { closeThreadCustomize, threadCustomizeTargetAtom } from "./threadCustomizeState";
@@ -26,16 +26,19 @@ export function ThreadCustomizeHost() {
   useEffect(() => dismissHeldContextMenu, []);
   if (target === null) return null;
   const threadKey = scopedThreadKey(target.threadRef);
-  // Beside the menu it was chosen from when that menu stayed open (web, wide view), otherwise
-  // beside the thread's row, so the row stays in view while it changes.
-  const heldMenuItem = () =>
-    document.querySelector('[data-context-menu-held] [data-context-menu-item="customize"]');
+  // Beside the menu item it opened from while that menu is on screen (web, wide view: live while
+  // the pointer rests on the item, held once chosen), otherwise beside the thread's row, so the
+  // row stays in view while it changes.
+  const menuItem = () =>
+    document.querySelector('[data-context-menu] [data-context-menu-item="customize"]');
   const anchor = {
     getBoundingClientRect: () =>
       (
-        heldMenuItem() ?? document.querySelector(`[data-sidebar-row="${CSS.escape(threadKey)}"]`)
+        menuItem() ?? document.querySelector(`[data-sidebar-row="${CSS.escape(threadKey)}"]`)
       )?.getBoundingClientRect() ?? new DOMRect(target.point.x, target.point.y, 0, 0),
   };
+  // A preview leaves focus in the menu, which closes when focus leaves it.
+  const preview = target.preview === true;
   return (
     <Popover
       open={target.open && thread !== null}
@@ -51,7 +54,15 @@ export function ThreadCustomizeHost() {
         anchor={anchor}
         side="right"
         align="start"
-        sideOffset={heldMenuItem() === null ? 8 : 4}
+        sideOffset={menuItem() === null ? 8 : 4}
+        initialFocus={preview ? false : undefined}
+        finalFocus={
+          preview ? false : () => (target.returnFocus?.isConnected ? target.returnFocus : true)
+        }
+        // Reaching the panel chooses Customize, as moving into a submenu stays in it; the menu
+        // finds the panel by this mark, to keep it open for a pointer on its way there.
+        onPointerEnter={preview ? commitContextMenuPanel : undefined}
+        data-context-menu-panel=""
         padding="compact"
         width="md"
       >

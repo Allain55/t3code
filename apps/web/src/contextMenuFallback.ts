@@ -253,6 +253,31 @@ function isNodeWithinMenuStack(target: EventTarget | null, menuStack: readonly H
 let activeContextMenuDismiss: ((restoreFocus?: boolean) => void) | null = null;
 // A menu kept on screen after a `keepsMenuOpen` item was chosen. It no longer counts as open.
 let heldContextMenuRemove: (() => void) | null = null;
+// The caller's panel for the next menu's `keepsMenuOpen` items, and the open menu's way to choose
+// the item whose panel it shows.
+let nextContextMenuPanel: ((itemId: string | null) => void) | null = null;
+let activeContextMenuPanelCommit: (() => void) | null = null;
+
+// Long enough for a pointer passing over the item on its way down the menu not to flash a panel.
+const PANEL_HOVER_DELAY_MS = 150;
+// How long a pointer heading for a panel may rest before the item under it takes over.
+const PANEL_AIM_REST_MS = 300;
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+function isPointInTriangle(point: Point, a: Point, b: Point, c: Point): boolean {
+  const side = (p: Point, q: Point) =>
+    (point.x - q.x) * (p.y - q.y) - (p.x - q.x) * (point.y - q.y);
+  const sides = [side(a, b), side(b, c), side(c, a)];
+  return !(sides.some((value) => value < 0) && sides.some((value) => value > 0));
+}
+
+// The element of the panel a `keepsMenuOpen` item shows, marked by its caller.
+const panelRect = () =>
+  document.querySelector("[data-context-menu-panel]")?.getBoundingClientRect() ?? null;
 
 export function isContextMenuOpen(): boolean {
   return activeContextMenuDismiss !== null;
@@ -267,6 +292,20 @@ export function dismissContextMenu(restoreFocus = true): void {
 export function dismissHeldContextMenu(): void {
   heldContextMenuRemove?.();
   heldContextMenuRemove = null;
+}
+
+/**
+ * The next web menu shows a `keepsMenuOpen` item's panel on hover like a submenu: the listener
+ * gets the item's id, then null to close it. Mark the panel `data-context-menu-panel`. Set it
+ * right before showing the menu; a native menu leaves it unused.
+ */
+export function onNextContextMenuPanel(listener: (itemId: string | null) => void): void {
+  nextContextMenuPanel = listener;
+}
+
+/** The pointer reached the panel: choose its item, holding the menu as choosing it would. */
+export function commitContextMenuPanel(): void {
+  activeContextMenuPanelCommit?.();
 }
 
 export function showContextMenuFallback<T extends string>(
@@ -286,8 +325,91 @@ export function showContextMenuFallback<T extends string>(
     const submenuTriggerStack: Array<HTMLButtonElement | undefined> = [];
     let isDisposed = false;
     let canDismissFromPointer = false;
+    const panelListener = nextContextMenuPanel;
+    nextContextMenuPanel = null;
+    // The `keepsMenuOpen` item under the pointer: its panel sits where its submenu would, one
+    // level down, and is shown once the hover delay has passed.
+    let panel: { id: T; level: number; trigger: HTMLButtonElement; shown: boolean } | null = null;
+    let panelTimer: ReturnType<typeof setTimeout> | undefined;
+    // The way from the item to its panel can cross other items, as the panel is tall and the
+    // viewport can push it up. Like a native submenu, the panel stays open while the pointer heads
+    // into the triangle between where it left the item and the panel's near edge; the item it
+    // crosses takes over only once it rests there (`pending`) or turns away.
+    let aim:
+      | (Point & { timer: ReturnType<typeof setTimeout>; pending: (() => void) | null })
+      | null = null;
 
     const dismiss = (restoreFocus = true) => cleanup(null, restoreFocus);
+
+    const endAim = (runPending: boolean) => {
+      if (!aim) return;
+      clearTimeout(aim.timer);
+      const { pending } = aim;
+      aim = null;
+      if (runPending && !isDisposed) pending?.();
+    };
+
+    const headingForPanel = (event: MouseEvent) => {
+      const rect = panelRect();
+      if (!aim || !rect) return false;
+      const edge = rect.left >= aim.x ? rect.left : rect.right;
+      return isPointInTriangle(
+        { x: event.clientX, y: event.clientY },
+        aim,
+        { x: edge, y: rect.top },
+        { x: edge, y: rect.bottom },
+      );
+    };
+
+    const restUntilEnd = () => setTimeout(() => endAim(true), PANEL_AIM_REST_MS);
+
+    const startAim = (event: MouseEvent) => {
+      const rect = panelRect();
+      endAim(false);
+      if (!rect) return;
+      // A few pixels behind where it left, so a pointer moving straight across still counts.
+      const behind = rect.left >= event.clientX ? -5 : 5;
+      aim = { x: event.clientX + behind, y: event.clientY, timer: restUntilEnd(), pending: null };
+    };
+
+    // Runs a hover's effect now, or later if the pointer is only crossing on its way to the panel.
+    const afterAim = (event: MouseEvent, effect: () => void) => {
+      if (aim && headingForPanel(event)) {
+        aim.pending = effect;
+        return;
+      }
+      endAim(false);
+      effect();
+    };
+
+    // `keepShown` leaves a shown panel to the caller, which now opens it as the chosen item's.
+    const closePanel = (keepShown = false) => {
+      endAim(false);
+      clearTimeout(panelTimer);
+      const closing = panel;
+      panel = null;
+      if (activeContextMenuPanelCommit === commitPanel) activeContextMenuPanelCommit = null;
+      if (!closing?.shown || keepShown) return;
+      closing.trigger.setAttribute("aria-expanded", "false");
+      panelListener?.(null);
+    };
+
+    const showPanelSoon = (id: T, level: number, trigger: HTMLButtonElement) => {
+      if (panelListener === null || panel?.trigger === trigger) return;
+      closePanel();
+      panel = { id, level, trigger, shown: false };
+      panelTimer = setTimeout(() => {
+        if (isDisposed || panel?.trigger !== trigger) return;
+        panel.shown = true;
+        trigger.setAttribute("aria-expanded", "true");
+        activeContextMenuPanelCommit = commitPanel;
+        panelListener(id);
+      }, PANEL_HOVER_DELAY_MS);
+    };
+
+    const commitPanel = () => {
+      if (panel?.shown) hold(panel.id, panel.level);
+    };
 
     const detach = () => {
       isDisposed = true;
@@ -307,6 +429,7 @@ export function showContextMenuFallback<T extends string>(
       if (isDisposed) {
         return;
       }
+      closePanel(panel?.id === result);
       detach();
       closeMenusFromLevel(level + 1);
       // Back to the opener, as on any choice: the copy below would drop focus to the body, and
@@ -368,6 +491,7 @@ export function showContextMenuFallback<T extends string>(
       if (isDisposed) {
         return;
       }
+      closePanel();
       detach();
       const shouldRestoreFocus =
         restoreFocus && isNodeWithinMenuStack(document.activeElement, menuStack);
@@ -414,7 +538,9 @@ export function showContextMenuFallback<T extends string>(
           target = buttons.at(-1);
           break;
         case "ArrowRight":
-          if (buttons[index]?.getAttribute("aria-haspopup") !== "menu") return;
+          if (!buttons[index]?.hasAttribute("aria-haspopup")) return;
+          // Opening a panel is a choice, which needs the pointer gesture's frame no more than Enter.
+          canDismissFromPointer = true;
           buttons[index]?.click();
           break;
         case " ":
@@ -443,7 +569,9 @@ export function showContextMenuFallback<T extends string>(
       }
       event.preventDefault();
       event.stopPropagation();
-      if (target && target !== submenuTriggerStack[level + 1]) closeMenusFromLevel(level + 1);
+      if (target && target !== submenuTriggerStack[level + 1] && target !== panel?.trigger) {
+        closeMenusFromLevel(level + 1);
+      }
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "nearest" });
     };
@@ -469,6 +597,7 @@ export function showContextMenuFallback<T extends string>(
     };
 
     const closeMenusFromLevel = (level: number) => {
+      if (panel && level <= panel.level + 1) closePanel();
       while (menuStack.length > level) {
         submenuTriggerStack.pop()?.setAttribute("aria-expanded", "false");
         menuStack.pop()?.remove();
@@ -594,6 +723,10 @@ export function showContextMenuFallback<T extends string>(
           button.appendChild(detail);
         }
 
+        if (!hasChildren && item.keepsMenuOpen === true && panelListener !== null) {
+          button.setAttribute("aria-haspopup", "dialog");
+          button.setAttribute("aria-expanded", "false");
+        }
         if (hasChildren) {
           button.setAttribute("aria-haspopup", "menu");
           button.setAttribute("aria-expanded", "false");
@@ -663,17 +796,30 @@ export function showContextMenuFallback<T extends string>(
                   ?.focus();
               }
             };
-            button.addEventListener("mouseenter", () => {
-              openSubmenu();
+            button.addEventListener("mouseenter", (event) => {
+              afterAim(event, () => openSubmenu());
             });
             button.addEventListener("click", (event) => {
               event.preventDefault();
               openSubmenu(true);
             });
           } else {
-            button.addEventListener("mouseenter", () => {
-              closeMenusFromLevel(level + 1);
+            button.addEventListener("mouseenter", (event) => {
+              // Its own panel, shown or on its way, stays as it is.
+              if (panel?.trigger === button) {
+                endAim(false);
+                return;
+              }
+              afterAim(event, () => {
+                closeMenusFromLevel(level + 1);
+                if (item.keepsMenuOpen === true) showPanelSoon(item.id, level, button);
+              });
             });
+            if (item.keepsMenuOpen === true) {
+              button.addEventListener("mouseleave", (event) => {
+                if (panel?.trigger === button && panel.shown) startAim(event);
+              });
+            }
             button.addEventListener("click", () => {
               if (!canDismissFromPointer) return;
               if (item.keepsMenuOpen === true) hold(item.id, level);
@@ -687,8 +833,23 @@ export function showContextMenuFallback<T extends string>(
 
       menu.appendChild(inner);
 
-      menu.addEventListener("mouseenter", () => {
-        closeMenusFromLevel(level + 1);
+      menu.addEventListener("mouseenter", (event) => {
+        // Back from the panel's side onto its own item: the item's handler keeps the panel, so
+        // closing it here first would only flash it shut and open again.
+        if (panel?.level === level) {
+          const under = document.elementFromPoint(event.clientX, event.clientY);
+          if (under !== null && panel.trigger.contains(under)) return;
+        }
+        afterAim(event, () => closeMenusFromLevel(level + 1));
+      });
+      menu.addEventListener("mousemove", (event) => {
+        if (!aim) return;
+        if (!headingForPanel(event)) {
+          endAim(true);
+          return;
+        }
+        clearTimeout(aim.timer);
+        aim.timer = restUntilEnd();
       });
       // Like a native menu, take thumb Back/Forward presses instead of letting Chromium
       // run the app router's history underneath.
