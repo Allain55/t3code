@@ -6,7 +6,11 @@ import { lazy, Suspense, useEffect } from "react";
 import { dismissHeldContextMenu } from "../../contextMenuFallback";
 import { useThreadShell } from "../../state/entities";
 import { Popover, PopoverPopup } from "../ui/popover";
-import { closeThreadCustomize, threadCustomizeTargetAtom } from "./threadCustomizeState";
+import {
+  closeThreadCustomize,
+  enterThreadCustomizePreview,
+  threadCustomizeTargetAtom,
+} from "./threadCustomizeState";
 
 const ThreadCustomizePanel = lazy(() => import("./ThreadCustomizePanel"));
 
@@ -26,18 +30,25 @@ export function ThreadCustomizeHost() {
   useEffect(() => dismissHeldContextMenu, []);
   if (target === null) return null;
   const threadKey = scopedThreadKey(target.threadRef);
-  // Beside the menu it was chosen from when that menu stayed open (web, wide view), otherwise
-  // beside the thread's row, so the row stays in view while it changes.
-  const heldMenuItem = () =>
-    document.querySelector('[data-context-menu-held] [data-context-menu-item="customize"]');
+  // Beside the menu item it opened from while that menu is on screen (web, wide view: live while
+  // the pointer rests on the item, held once chosen), otherwise beside the thread's row, so the
+  // row stays in view while it changes.
+  const menuItem = () =>
+    document.querySelector('[data-context-menu] [data-context-menu-item="customize"]');
   const anchor = {
     getBoundingClientRect: () =>
       (
-        heldMenuItem() ?? document.querySelector(`[data-sidebar-row="${CSS.escape(threadKey)}"]`)
+        menuItem() ?? document.querySelector(`[data-sidebar-row="${CSS.escape(threadKey)}"]`)
       )?.getBoundingClientRect() ?? new DOMRect(target.point.x, target.point.y, 0, 0),
   };
+  // A preview leaves focus in the menu, which closes when focus leaves it.
+  const preview = target.preview === true;
+  // Back to where the menu opened, not to the menu item a preview opened beside, which is gone.
+  // Focus the user moved on (a click into the composer) stays there, as Base UI leaves it.
+  const returnFocus = () => (target.returnFocus?.isConnected ? target.returnFocus : true);
   return (
     <Popover
+      key={target.openId}
       open={target.open && thread !== null}
       onOpenChange={(open) => {
         if (!open) closeThreadCustomize();
@@ -51,7 +62,16 @@ export function ThreadCustomizeHost() {
         anchor={anchor}
         side="right"
         align="start"
-        sideOffset={heldMenuItem() === null ? 8 : 4}
+        sideOffset={menuItem() === null ? 8 : 4}
+        initialFocus={preview ? false : undefined}
+        // A preview the pointer has entered holds focus and returns it like a chosen panel.
+        finalFocus={preview && target.returnFocus === undefined ? false : returnFocus}
+        // Reaching the panel chooses Customize, as moving into a submenu stays in it; the menu
+        // finds the panel by this mark, to keep it open for a pointer on its way there.
+        onPointerEnter={
+          preview ? (event) => enterThreadCustomizePreview(event.currentTarget) : undefined
+        }
+        data-context-menu-panel=""
         padding="compact"
         width="md"
       >
