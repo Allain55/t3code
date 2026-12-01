@@ -64,7 +64,8 @@ export function ThreadCustomizeHost() {
         align="start"
         sideOffset={menuItem() === null ? 8 : 4}
         initialFocus={preview ? false : undefined}
-        finalFocus={preview ? false : returnFocus}
+        // A preview the pointer has entered holds focus and returns it like a chosen panel.
+        finalFocus={preview && target.returnFocus === undefined ? false : returnFocus}
         // Reaching the panel chooses Customize, as moving into a submenu stays in it; the menu
         // finds the panel by this mark, to keep it open for a pointer on its way there.
         onPointerEnter={
