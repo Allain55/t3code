@@ -6,6 +6,7 @@ import { getMessages, msg } from "gt-react";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { sourceControlEnvironment } from "../state/sourceControl";
 import { toastManager } from "./ui/toast";
+import { openWebUrl } from "~/browser/hostBrowser";
 
 /**
  * After a clone, suggests installing the forge app on the repository's owner when the server is
@@ -36,7 +37,7 @@ export async function suggestAppAccessForRemote(
       children: m(msg("Install")),
       onClick: () => {
         toastManager.close(id);
-        window.open(target.appSignIn.installUrl, "_blank", "noopener,noreferrer");
+        void openWebUrl(target.appSignIn.installUrl);
       },
     },
   });

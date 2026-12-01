@@ -37,7 +37,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
 import { useFinishedToast } from "../../hooks/useFinishedToast";
-import { ensureLocalApi } from "../../localApi";
+import { ensureLocalApi, openInNewTab } from "../../localApi";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -405,6 +405,9 @@ function ManagedCodexSetup({
         await run("callback", () =>
           completeAuth({ environmentId, input: { instanceId, flowId, callbackUrl } }),
         );
+      } else if (!window.desktopBridge) {
+        // A web sign-in can return to this app's address, so it stays in this browser.
+        openInNewTab(authorizationUrl);
       } else {
         await ensureLocalApi().shell.openExternal(authorizationUrl);
       }

@@ -36,7 +36,7 @@ import { CheckIcon, ChevronDownIcon, CopyIcon, ExternalLinkIcon } from "lucide-r
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useFinishedToast } from "../../hooks/useFinishedToast";
 import { isWebUrl } from "@t3tools/shared/url";
-import { ensureLocalApi } from "../../localApi";
+import { ensureLocalApi, openInNewTab } from "../../localApi";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { textDirection } from "../../textDirection";
@@ -240,6 +240,8 @@ export function ProviderAuthenticationSection({
         return;
       }
       if (pending) pending.location.href = url;
+      // A web sign-in can return to this app's address, so it stays in this browser.
+      else if (!window.desktopBridge) openInNewTab(url);
       else await ensureLocalApi().shell.openExternal(url);
       setError(null);
     } catch {
