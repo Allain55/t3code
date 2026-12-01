@@ -463,6 +463,60 @@ it.effect.skipIf(windowsHost)(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect.skipIf(windowsHost)(
+  "a link a client on this machine asked for opens on the desktop session, and fails without one",
+  () =>
+    Effect.gen(function* () {
+      const session = {
+        stdout: JSON.stringify({ type: "as", data: ["DISPLAY=:0", "WAYLAND_DISPLAY=wayland-1"] }),
+      };
+      const open = (sessionManager: MockSpawnResult, opener: MockSpawnResult = { exitCode: 0 }) =>
+        Effect.gen(function* () {
+          const spawned: ChildProcess.StandardCommand[] = [];
+          const result = yield* ExternalLauncher.ExternalLauncher.use((launcher) =>
+            launcher.openLink("https://example.com/api/assets/secret-token/file.html"),
+          ).pipe(
+            Effect.result,
+            Effect.provide(
+              layerTest({
+                platform: "linux",
+                env: { PATH: "/usr/bin" },
+                onSpawn: (command) => spawned.push(command),
+                spawnResult: (command) =>
+                  command.command === "busctl"
+                    ? sessionManager
+                    : command.command === "xdg-open"
+                      ? opener
+                      : undefined,
+              }),
+            ),
+            Effect.provideService(HostProcess.Environment, { PATH: "/usr/bin" }),
+          );
+          return { result, opener: spawned.find((command) => command.command === "xdg-open") };
+        });
+
+      const opened = yield* open(session);
+      assert.strictEqual(opened.result._tag, "Success");
+      assert.deepEqual(opened.opener?.args, [
+        "https://example.com/api/assets/secret-token/file.html",
+      ]);
+      assert.strictEqual(opened.opener?.options.env?.DISPLAY, ":0");
+
+      // No desktop session: nothing to open it on, so the client opens the link itself.
+      const headless = yield* open({ stdout: JSON.stringify({ type: "as", data: [] }) });
+      assert.strictEqual(headless.opener, undefined);
+      assert.strictEqual(headless.result._tag, "Failure");
+      if (headless.result._tag === "Failure") {
+        // The error names the origin only: the link can carry a token.
+        assert.strictEqual(headless.result.failure._tag, "ExternalLauncherBrowserSpawnError");
+        assert.notInclude(headless.result.failure.message, "secret-token");
+      }
+
+      const failed = yield* open(session, { exitCode: 3 });
+      assert.strictEqual(failed.result._tag, "Failure");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 // Windows drive letters cannot resolve the POSIX xdg stubs.
 it.effect.skipIf(windowsHost)(
   "a Linux server without a display offers and opens the file manager on the desktop session's display",

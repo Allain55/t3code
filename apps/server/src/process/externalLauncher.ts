@@ -525,6 +525,8 @@ export class ExternalLauncher extends Context.Service<
     /** Requires file-manager in resolveAvailableEditors; Linux relies on its directory-handler probe. */
     readonly resolveFileManagerRevealKind: () => Effect.Effect<FileManagerRevealKind | undefined>;
     readonly launchBrowser: (target: string) => Effect.Effect<void, ExternalLauncherError>;
+    /** A web link a client on this machine asked for; fails when nothing could open it. */
+    readonly openLink: (url: string) => Effect.Effect<void, ExternalLauncherError>;
     readonly launchEditor: (input: LaunchEditorInput) => Effect.Effect<void, ExternalLauncherError>;
   }
 >()("t3/process/externalLauncher") {}
@@ -926,6 +928,36 @@ const launchProcess = Effect.fn("externalLauncher.launchProcess")(function* (
   );
 });
 
+const OPEN_LINK_WAIT = "3 seconds";
+
+// A link a client on this machine asked for opens on the desktop session, as an editor does, unlike
+// the startup page. It fails when there is no session or the opener fails, so the client opens the
+// link itself, and its errors name only the link's origin: the full link can carry a token.
+const openLink = Effect.fn("externalLauncher.openLink")(function* (url: string) {
+  const platform = yield* HostProcess.Platform;
+  const env = yield* readEditorEnv();
+  if (platform !== "linux" || shouldUseWindowsHostFromWsl(platform, env)) {
+    return yield* launchBrowser(url);
+  }
+  const launch = buildBrowserLaunch(url, platform, env);
+  const origin = new URL(url).origin;
+  const onError = (cause: unknown) =>
+    new ExternalLauncherBrowserSpawnError({
+      target: origin,
+      command: launch.command,
+      args: [origin],
+      cause,
+    });
+  if (!hasGraphicalLinuxSession(env)) {
+    return yield* onError(new Error("No desktop session to open the link on."));
+  }
+  // xdg-open hands the link to the browser and exits; an opener that runs the browser itself holds.
+  yield* launchProcess(
+    { ...launch, options: { ...launch.options, env }, waitForExit: true },
+    onError,
+  ).pipe(Effect.timeoutOption(OPEN_LINK_WAIT), Effect.asVoid);
+});
+
 const isSpawnNotFound = (error: ExternalLauncherError) =>
   error._tag === "ExternalLauncherBrowserSpawnError" &&
   PlatformError.isPlatformError(error.cause) &&
@@ -1046,6 +1078,12 @@ export const make = Effect.gen(function* () {
     launchBrowser: Effect.fnUntraced(
       function* (target) {
         return yield* launchBrowser(target);
+      },
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    ),
+    openLink: Effect.fnUntraced(
+      function* (url) {
+        return yield* openLink(url).pipe(Effect.withTracerEnabled(false));
       },
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     ),

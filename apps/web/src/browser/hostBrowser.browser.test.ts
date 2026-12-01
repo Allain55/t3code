@@ -1,6 +1,13 @@
+import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { hostBrowserEnvironmentId, newWindowLinkUrl, openWebUrl } from "./hostBrowser";
+import {
+  createGestureGate,
+  hostBrowserEnvironmentId,
+  newWindowLinkUrl,
+  openWebUrl,
+  resolveHostBrowserEnvironment,
+} from "./hostBrowser";
 
 const APP = "http://127.0.0.1:3773";
 
@@ -27,6 +34,7 @@ const click = (
   metaKey: false,
   ctrlKey: false,
   shiftKey: false,
+  altKey: false,
   target,
   ...overrides,
 });
@@ -37,8 +45,13 @@ describe("newWindowLinkUrl", () => {
     const { link } = fixture;
     const blank = link({ href: "https://github.com/pulls", target: "_blank" });
     expect(newWindowLinkUrl(click(blank), APP)).toBe("https://github.com/pulls");
+    const named = link({ href: "https://github.com/issues", target: "docs" });
+    expect(newWindowLinkUrl(click(named), APP)).toBe("https://github.com/issues");
     const plain = link({ href: "https://example.com/docs" });
     expect(newWindowLinkUrl(click(plain), APP)).toBeNull();
+    expect(
+      newWindowLinkUrl(click(link({ href: "https://example.com/", target: "_self" })), APP),
+    ).toBeNull();
     expect(newWindowLinkUrl(click(plain, { ctrlKey: true }), APP)).toBe("https://example.com/docs");
     expect(newWindowLinkUrl(click(plain, { metaKey: true }), APP)).toBe("https://example.com/docs");
     expect(newWindowLinkUrl(click(plain, { shiftKey: true }), APP)).toBe(
@@ -58,8 +71,45 @@ describe("newWindowLinkUrl", () => {
     expect(newWindowLinkUrl(click(mail), APP)).toBeNull();
     const handled = link({ href: "https://example.com", target: "_blank" });
     expect(newWindowLinkUrl(click(handled, { defaultPrevented: true }), APP)).toBeNull();
+    // Alt+click downloads the link.
+    expect(newWindowLinkUrl(click(handled, { altKey: true }), APP)).toBeNull();
     expect(newWindowLinkUrl(click(handled, { button: 2 }), APP)).toBeNull();
     expect(newWindowLinkUrl(click(document.body), APP)).toBeNull();
+  });
+});
+
+describe("resolveHostBrowserEnvironment", () => {
+  const environmentId = EnvironmentId.make("local");
+  const appWindow = {
+    desktop: false,
+    standalone: true,
+    environmentId,
+    onThisMachine: true,
+    canOperate: true,
+  };
+
+  it("uses the server only for an app window on the server's machine that may operate it", () => {
+    expect(resolveHostBrowserEnvironment(appWindow)).toBe(environmentId);
+    expect(resolveHostBrowserEnvironment({ ...appWindow, standalone: false })).toBeNull();
+    expect(resolveHostBrowserEnvironment({ ...appWindow, desktop: true })).toBeNull();
+    expect(resolveHostBrowserEnvironment({ ...appWindow, onThisMachine: false })).toBeNull();
+    expect(resolveHostBrowserEnvironment({ ...appWindow, canOperate: false })).toBeNull();
+    expect(resolveHostBrowserEnvironment({ ...appWindow, environmentId: null })).toBeNull();
+  });
+});
+
+describe("createGestureGate", () => {
+  it("lets one open use each recent gesture", () => {
+    let now = 1_000;
+    const gate = createGestureGate(() => now);
+    expect(gate.take()).toBe(false);
+    gate.note();
+    now += 50;
+    expect(gate.take()).toBe(true);
+    expect(gate.take()).toBe(false);
+    gate.note();
+    now += 10_000;
+    expect(gate.take()).toBe(false);
   });
 });
 

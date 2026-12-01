@@ -3279,7 +3279,8 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.shellOpenInEditor]: (input) => externalLauncher.launchEditor(input),
-        [WS_METHODS.shellOpenUrl]: (input) => externalLauncher.launchBrowser(input.url),
+        // Normalized, so the opener gets the URL the schema checked, without stray control characters.
+        [WS_METHODS.shellOpenUrl]: (input) => externalLauncher.openLink(new URL(input.url).href),
         [WS_METHODS.filesystemGetMetadata]: (input) => workspaceFileSystem.getMetadata(input),
         [WS_METHODS.filesystemBrowse]: (input) =>
           workspaceEntries.browse(input).pipe(
