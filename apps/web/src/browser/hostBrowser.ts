@@ -7,25 +7,13 @@ import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { readEnvironmentScope } from "~/state/session";
 import { shellEnvironment } from "~/state/shell";
 
+import { createGestureGate, resolveHostBrowserEnvironment } from "./hostBrowser.logic";
 import { isWebUrl } from "./webUrl";
 
 /**
- * In a window of its own (a Chrome app window or an installed web app) the web client's new tabs
- * land in that window's browser profile, not where the user browses. When its server runs on this
- * machine, the server opens links in the default browser instead, as the desktop app does.
+ * The environment that opens this client's links, or null when links open in a new tab
+ * (`resolveHostBrowserEnvironment` says why).
  */
-export function resolveHostBrowserEnvironment(input: {
-  readonly desktop: boolean;
-  readonly standalone: boolean;
-  readonly environmentId: EnvironmentId | null;
-  readonly onThisMachine: boolean;
-  readonly canOperate: boolean;
-}): EnvironmentId | null {
-  if (input.desktop || !input.standalone || !input.onThisMachine || !input.canOperate) return null;
-  return input.environmentId;
-}
-
-/** The environment that opens this client's links, or null when links open in a new tab. */
 export function hostBrowserEnvironmentId(): EnvironmentId | null {
   const environmentId = appAtomRegistry.get(primaryEnvironmentIdAtom);
   return resolveHostBrowserEnvironment({
@@ -37,23 +25,6 @@ export function hostBrowserEnvironmentId(): EnvironmentId | null {
     canOperate:
       environmentId !== null && readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
   });
-}
-
-const GESTURE_LIFETIME_MS = 10_000;
-
-/** A click or key press in this document, which one link open may use. */
-export function createGestureGate(now: () => number) {
-  let unusedAt = Number.NEGATIVE_INFINITY;
-  return {
-    note: () => {
-      unusedAt = now();
-    },
-    take: () => {
-      const fresh = now() - unusedAt < GESTURE_LIFETIME_MS;
-      unusedAt = Number.NEGATIVE_INFINITY;
-      return fresh;
-    },
-  };
 }
 
 // A frame's clicks never reach this document, so its link requests open a tab, which spends the

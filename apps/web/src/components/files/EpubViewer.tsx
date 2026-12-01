@@ -25,7 +25,6 @@ import { EpubNarration } from "./EpubNarration";
 import { EpubMediaDialog } from "./EpubMediaDialog";
 import { Button } from "~/components/ui/button";
 import { previewFailureText } from "./previewFailureMessages";
-import { openWebUrl } from "~/browser/hostBrowser";
 
 type Book = Extract<OfficeWorkerResult, { type: "epub" }>;
 type PageResponse = Extract<OfficeWorkerResult, { type: "epub-page" }>;
@@ -150,7 +149,7 @@ function ReadingFrame(props: {
                 const href = link.getAttribute("data-epub-external");
                 if (href !== null) {
                   const url = externalUrl(href);
-                  if (url && click.isTrusted) void openWebUrl(url);
+                  if (url && click.isTrusted) window.open(url, "_blank", "noopener,noreferrer");
                   return;
                 }
                 const linkIndex = link.getAttribute("data-epub-index");

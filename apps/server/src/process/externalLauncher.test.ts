@@ -514,7 +514,87 @@ it.effect.skipIf(windowsHost)(
 
       const failed = yield* open(session, { exitCode: 3 });
       assert.strictEqual(failed.result._tag, "Failure");
+
+      // A spawn error prints the command line; the error keeps only its reason.
+      const missing = yield* open(session, {
+        spawnError: PlatformError.systemError({
+          _tag: "NotFound",
+          module: "ChildProcess",
+          method: "spawn",
+        }),
+      });
+      assert.strictEqual(missing.result._tag, "Failure");
+      if (missing.result._tag === "Failure") {
+        assert.notInclude(String(missing.result.failure.cause), "secret-token");
+      }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("names only the origin when another platform's browser fails to open a link", () =>
+  Effect.gen(function* () {
+    const error = yield* ExternalLauncher.ExternalLauncher.use((launcher) =>
+      launcher.openLink("https://example.com/api/assets/secret-token/file.html"),
+    ).pipe(
+      Effect.provide(
+        layerTest({
+          platform: "darwin",
+          spawnResult: () => ({
+            spawnError: PlatformError.systemError({
+              _tag: "NotFound",
+              module: "ChildProcess",
+              method: "spawn",
+            }),
+          }),
+        }),
+      ),
+      Effect.provideService(HostProcess.Environment, {}),
+      Effect.flip,
+    );
+    assert.equal(error._tag, "ExternalLauncherBrowserSpawnError");
+    assert.notInclude(`${error.message} ${String(error.cause)}`, "secret-token");
+  }),
+);
+
+// A real opener on the real spawner: the browser an opener starts is in its process group.
+it.live.skipIf(windowsHost)("leaves the browser a link opener starts running", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const bin = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-open-link-" });
+    const pidFile = path.join(bin, "browser.pid");
+    const opener = path.join(bin, "xdg-open");
+    yield* fileSystem.writeFileString(
+      opener,
+      `#!/bin/sh\nsleep 30 &\necho $! > '${pidFile}'\nexit 0\n`,
+    );
+    yield* fileSystem.chmod(opener, 0o755);
+    const env = { PATH: `${bin}:/usr/bin:/bin`, DISPLAY: ":99" };
+    yield* ExternalLauncher.ExternalLauncher.use((launcher) =>
+      launcher.openLink("https://example.com/"),
+    ).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          ExternalLauncher.layer.pipe(Layer.provide(NodeServices.layer)),
+          Layer.succeed(HostProcess.Platform, "linux"),
+          ConfigProvider.layer(ConfigProvider.fromEnv({ env })),
+        ),
+      ),
+      Effect.provideService(HostProcess.Environment, env),
+    );
+    const pid = Number((yield* fileSystem.readFileString(pidFile)).trim());
+    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- no event marks a kill that must not come
+    yield* Effect.sleep("500 millis");
+    const alive = yield* Effect.sync(() => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (alive) process.kill(pid, "SIGKILL");
+    assert.strictEqual(alive, true);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 // Windows drive letters cannot resolve the POSIX xdg stubs.

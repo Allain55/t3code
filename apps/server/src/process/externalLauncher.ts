@@ -932,30 +932,57 @@ const OPEN_LINK_WAIT = "3 seconds";
 
 // A link a client on this machine asked for opens on the desktop session, as an editor does, unlike
 // the startup page. It fails when there is no session or the opener fails, so the client opens the
-// link itself, and its errors name only the link's origin: the full link can carry a token.
+// link itself. Errors name only the link's origin, as spawn errors would print the whole link,
+// which can carry a token.
 const openLink = Effect.fn("externalLauncher.openLink")(function* (url: string) {
   const platform = yield* HostProcess.Platform;
   const env = yield* readEditorEnv();
-  if (platform !== "linux" || shouldUseWindowsHostFromWsl(platform, env)) {
-    return yield* launchBrowser(url);
-  }
-  const launch = buildBrowserLaunch(url, platform, env);
   const origin = new URL(url).origin;
-  const onError = (cause: unknown) =>
+  const failure = (command: string, reason: string) =>
     new ExternalLauncherBrowserSpawnError({
       target: origin,
-      command: launch.command,
+      command,
       args: [origin],
-      cause,
+      cause: new Error(reason),
     });
-  if (!hasGraphicalLinuxSession(env)) {
-    return yield* onError(new Error("No desktop session to open the link on."));
+  if (platform !== "linux" || shouldUseWindowsHostFromWsl(platform, env)) {
+    return yield* launchBrowser(url).pipe(
+      Effect.mapError((error) =>
+        failure(
+          error._tag === "ExternalLauncherBrowserSpawnError" ? error.command : "browser",
+          error._tag,
+        ),
+      ),
+    );
   }
-  // xdg-open hands the link to the browser and exits; an opener that runs the browser itself holds.
-  yield* launchProcess(
-    { ...launch, options: { ...launch.options, env }, waitForExit: true },
-    onError,
-  ).pipe(Effect.timeoutOption(OPEN_LINK_WAIT), Effect.asVoid);
+  const launch = buildBrowserLaunch(url, platform, env);
+  const spawnFailure = (cause: unknown) =>
+    failure(
+      launch.command,
+      PlatformError.isPlatformError(cause) ? cause.reason._tag : "Launch failed",
+    );
+  if (!hasGraphicalLinuxSession(env)) {
+    return yield* failure(launch.command, "No desktop session to open the link on.");
+  }
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const { ELECTRON_RUN_AS_NODE: _runAsNode, ...hostEnv } = yield* HostProcess.Environment;
+  const command = ChildProcess.make(launch.command, launch.args, {
+    ...launch.options,
+    env: { ...hostEnv, ...env },
+    extendEnv: false,
+  });
+  // Unreferenced, so closing the scope leaves the opener's process group alone: the browser it
+  // starts is in it. xdg-open hands the link over and exits; one that runs the browser itself holds.
+  const exitCode = yield* spawner.spawn(command).pipe(
+    Effect.tap((handle) => handle.unref),
+    Effect.flatMap((handle) => handle.exitCode.pipe(Effect.timeoutOption(OPEN_LINK_WAIT))),
+    Effect.scoped,
+    Effect.mapError(spawnFailure),
+    Effect.catchDefect((cause) => Effect.fail(spawnFailure(cause))),
+  );
+  if (Option.isSome(exitCode) && exitCode.value !== 0) {
+    return yield* failure(launch.command, `Exited with status ${exitCode.value}.`);
+  }
 });
 
 const isSpawnNotFound = (error: ExternalLauncherError) =>
