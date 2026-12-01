@@ -16,6 +16,7 @@ import {
   type WordLink,
 } from "./word-protocol";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { openWebUrl } from "~/browser/hostBrowser";
 
 type Opened = {
   pages: readonly WordPageSize[];
@@ -147,7 +148,7 @@ export default function WordDocument(props: {
   if (!opened) return <FileSurfaceLoading />;
   const follow = (link: WordLink) => {
     if (link.kind === "external") {
-      window.open(link.url, "_blank", "noopener,noreferrer");
+      void openWebUrl(link.url);
       return;
     }
     const bookmarks = following.current;

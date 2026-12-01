@@ -11,8 +11,23 @@ import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
 import { m } from "./i18n/messages";
+import { openWebUrlOnHost } from "./browser/hostBrowser";
 
 let cachedApi: LocalApi | undefined;
+
+/** Opens a web link in a new tab of this browser. Throws when the browser blocks the pop-up. */
+export function openInNewTab(url: string): void {
+  // `noopener` makes open() return null even on success, so open a blank tab to detect a
+  // blocked pop-up, then navigate it through a `noreferrer` link to keep our origin private.
+  const opened = window.open("", "_blank");
+  if (!opened) throw new Error(m(msg("Unable to open link.")));
+  opened.opener = null;
+  const link = opened.document.createElement("a");
+  link.href = url;
+  link.rel = "noreferrer";
+  opened.document.body.append(link);
+  link.click();
+}
 
 export function createLocalApi(): LocalApi {
   return {
@@ -36,16 +51,9 @@ export function createLocalApi(): LocalApi {
         }
 
         if (!isWebUrl(url)) throw new Error(m(msg("Unable to open link.")));
-        // `noopener` makes open() return null even on success, so open a blank tab to detect a
-        // blocked pop-up, then navigate it through a `noreferrer` link to keep our origin private.
-        const opened = window.open("", "_blank");
-        if (!opened) throw new Error(m(msg("Unable to open link.")));
-        opened.opener = null;
-        const link = opened.document.createElement("a");
-        link.href = url;
-        link.rel = "noreferrer";
-        opened.document.body.append(link);
-        link.click();
+        // From an app window, the server opens the link in the default browser.
+        if (await openWebUrlOnHost(url)) return;
+        openInNewTab(url);
       },
       openSystemSettings: async (pane) => {
         if (!window.desktopBridge) {
