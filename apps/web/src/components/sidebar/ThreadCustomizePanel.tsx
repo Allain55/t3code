@@ -122,20 +122,22 @@ export default function ThreadCustomizePanel({
   const setColor = (color: ProjectIconColor | null) =>
     void updateAppearance(threadAppearanceColorUpdate(appearance, color, defaultColor));
   const setIcon = (next: ProjectIconOverride | null) => updateAppearance({ icon: next });
-  const commitTitle = () => {
+  // False when the field held no usable name, so Enter keeps the panel open on it.
+  const commitTitle = (): boolean => {
     const trimmed = title.trim();
     if (trimmed === initialTitle || trimmed === thread.title || trimmed === pending.current.title) {
-      return;
+      return true;
     }
     if (trimmed.length === 0) {
       setTitle(thread.title);
       toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
-      return;
+      return false;
     }
     pending.current.title = trimmed;
     void update({ title: trimmed }, gt("Failed to rename thread")).then(() => {
       pending.current.title = null;
     });
+    return true;
   };
   const commitLetters = () => {
     if (!validMonogram || monogram === pending.current.monogram) return;
@@ -145,17 +147,25 @@ export default function ThreadCustomizePanel({
       pending.current.monogram = null;
     });
   };
-  const handleBlur = (commit: () => void) => {
+  const handleBlur = (commit: () => unknown) => {
     if (discardOnBlur.current) {
       discardOnBlur.current = false;
       return;
     }
     commit();
   };
-  const handleFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>, commit: () => void) => {
+  const handleFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>, commit: () => unknown) => {
     if (isComposing(event)) return;
     if (event.key === "Enter") commit();
     if (event.key === "Escape") discardOnBlur.current = true;
+  };
+  // Renaming ends the visit: Enter saves the name and closes the panel, as Done does.
+  const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isComposing(event) || event.key !== "Enter") {
+      handleFieldKeyDown(event, commitTitle);
+      return;
+    }
+    if (commitTitle()) onDone();
   };
 
   return (
@@ -171,7 +181,7 @@ export default function ThreadCustomizePanel({
           autoComplete="off"
           onChange={(event) => setTitle(event.currentTarget.value)}
           onBlur={() => handleBlur(commitTitle)}
-          onKeyDown={(event) => handleFieldKeyDown(event, commitTitle)}
+          onKeyDown={handleNameKeyDown}
         />
       </div>
 
