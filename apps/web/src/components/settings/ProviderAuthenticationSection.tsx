@@ -162,6 +162,8 @@ export function ProviderAuthenticationSection({
         return;
       }
       if (pending) pending.location.href = url;
+      // A web sign-in can return to this app's address, so it stays in this browser.
+      else if (!window.desktopBridge) window.open(url, "_blank", "noopener,noreferrer");
       else await ensureLocalApi().shell.openExternal(url);
       setError(null);
     } catch {

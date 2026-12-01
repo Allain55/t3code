@@ -3,6 +3,7 @@ import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
 import { AssetCreateUrlResult, AttachmentCreateUploadUrlResult } from "./assets.ts";
+import { OpenUrlInput } from "./editor.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS, WsRpcGroup } from "./rpc.ts";
 
@@ -38,6 +39,22 @@ describe("WebSocket RPC contracts", () => {
       expect(
         Exit.isFailure(decodeUpload({ relativeUrl, expiresAt, attachmentId: "attachment" })),
       ).toBe(true);
+    }
+  });
+
+  it("opens only web links in the server's browser", () => {
+    const decode = Schema.decodeUnknownExit(OpenUrlInput);
+    for (const url of ["https://github.com/login/oauth/authorize?x=1", "http://127.0.0.1:3000/"]) {
+      expect(Exit.isSuccess(decode({ url })), url).toBe(true);
+    }
+    for (const url of [
+      "file:///etc/passwd",
+      "javascript:alert(1)",
+      "vscode://file/x",
+      "not a url",
+      "",
+    ]) {
+      expect(Exit.isSuccess(decode({ url })), url).toBe(false);
     }
   });
 

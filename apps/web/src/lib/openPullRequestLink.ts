@@ -31,6 +31,7 @@ import { environmentServerConfigsAtom, serverEnvironment } from "../state/server
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { reviewEnvironment } from "../state/review";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+import { openWebUrl } from "~/browser/hostBrowser";
 
 export function usePullRequestPreviewTarget(environmentId: EnvironmentId | null, url: string) {
   const projects = useProjects();
@@ -237,7 +238,7 @@ export function useOpenChangeRequestLink(
                   children: m(msg("Open link")),
                   onClick: () => {
                     toastManager.close(toastId);
-                    window.open(targetUrl, "_blank", "noopener,noreferrer");
+                    void openWebUrl(targetUrl);
                   },
                 },
               }),

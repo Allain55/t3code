@@ -498,6 +498,9 @@ function ManagedCodexSetup({
         await run(() =>
           completeAuth({ environmentId, input: { instanceId, flowId, callbackUrl } }),
         );
+      } else if (!window.desktopBridge) {
+        // A web sign-in can return to this app's address, so it stays in this browser.
+        window.open(authorizationUrl, "_blank", "noopener,noreferrer");
       } else {
         await ensureLocalApi().shell.openExternal(authorizationUrl);
       }

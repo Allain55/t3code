@@ -11,6 +11,7 @@ import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
 import { m } from "./i18n/messages";
+import { openWebUrl } from "./browser/hostBrowser";
 
 let cachedApi: LocalApi | undefined;
 
@@ -36,7 +37,7 @@ export function createLocalApi(): LocalApi {
         }
 
         if (!isWebUrl(url)) throw new Error(m(msg("Unable to open link.")));
-        window.open(url, "_blank", "noopener,noreferrer");
+        await openWebUrl(url);
       },
       openSystemSettings: async (pane) => {
         if (!window.desktopBridge) {

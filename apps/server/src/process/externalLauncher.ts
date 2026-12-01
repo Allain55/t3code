@@ -525,6 +525,8 @@ export class ExternalLauncher extends Context.Service<
     /** Requires file-manager in resolveAvailableEditors; Linux relies on its directory-handler probe. */
     readonly resolveFileManagerRevealKind: () => Effect.Effect<FileManagerRevealKind | undefined>;
     readonly launchBrowser: (target: string) => Effect.Effect<void, ExternalLauncherError>;
+    /** A web link a client on this machine asked for; fails when nothing could open it. */
+    readonly openLink: (url: string) => Effect.Effect<void, ExternalLauncherError>;
     readonly launchEditor: (input: LaunchEditorInput) => Effect.Effect<void, ExternalLauncherError>;
   }
 >()("t3/process/externalLauncher") {}
@@ -926,6 +928,63 @@ const launchProcess = Effect.fn("externalLauncher.launchProcess")(function* (
   );
 });
 
+const OPEN_LINK_WAIT = "3 seconds";
+
+// A link a client on this machine asked for opens on the desktop session, as an editor does, unlike
+// the startup page. It fails when there is no session or the opener fails, so the client opens the
+// link itself. Errors name only the link's origin, as spawn errors would print the whole link,
+// which can carry a token.
+const openLink = Effect.fn("externalLauncher.openLink")(function* (url: string) {
+  const platform = yield* HostProcess.Platform;
+  const env = yield* readEditorEnv();
+  const origin = new URL(url).origin;
+  const failure = (command: string, reason: string) =>
+    new ExternalLauncherBrowserSpawnError({
+      target: origin,
+      command,
+      args: [origin],
+      cause: new Error(reason),
+    });
+  if (platform !== "linux" || shouldUseWindowsHostFromWsl(platform, env)) {
+    return yield* launchBrowser(url).pipe(
+      Effect.mapError((error) =>
+        failure(
+          error._tag === "ExternalLauncherBrowserSpawnError" ? error.command : "browser",
+          error._tag,
+        ),
+      ),
+    );
+  }
+  const launch = buildBrowserLaunch(url, platform, env);
+  const spawnFailure = (cause: unknown) =>
+    failure(
+      launch.command,
+      PlatformError.isPlatformError(cause) ? cause.reason._tag : "Launch failed",
+    );
+  if (!hasGraphicalLinuxSession(env)) {
+    return yield* failure(launch.command, "No desktop session to open the link on.");
+  }
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const { ELECTRON_RUN_AS_NODE: _runAsNode, ...hostEnv } = yield* HostProcess.Environment;
+  const command = ChildProcess.make(launch.command, launch.args, {
+    ...launch.options,
+    env: { ...hostEnv, ...env },
+    extendEnv: false,
+  });
+  // Unreferenced, so closing the scope leaves the opener's process group alone: the browser it
+  // starts is in it. xdg-open hands the link over and exits; one that runs the browser itself holds.
+  const exitCode = yield* spawner.spawn(command).pipe(
+    Effect.tap((handle) => handle.unref),
+    Effect.flatMap((handle) => handle.exitCode.pipe(Effect.timeoutOption(OPEN_LINK_WAIT))),
+    Effect.scoped,
+    Effect.mapError(spawnFailure),
+    Effect.catchDefect((cause) => Effect.fail(spawnFailure(cause))),
+  );
+  if (Option.isSome(exitCode) && exitCode.value !== 0) {
+    return yield* failure(launch.command, `Exited with status ${exitCode.value}.`);
+  }
+});
+
 const isSpawnNotFound = (error: ExternalLauncherError) =>
   error._tag === "ExternalLauncherBrowserSpawnError" &&
   PlatformError.isPlatformError(error.cause) &&
@@ -1046,6 +1105,12 @@ export const make = Effect.gen(function* () {
     launchBrowser: Effect.fnUntraced(
       function* (target) {
         return yield* launchBrowser(target);
+      },
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    ),
+    openLink: Effect.fnUntraced(
+      function* (url) {
+        return yield* openLink(url).pipe(Effect.withTracerEnabled(false));
       },
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     ),
