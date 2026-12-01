@@ -36,7 +36,9 @@ export interface ContextMenuItem<T extends string = string> {
   checked?: boolean;
   /**
    * The web menu stays on screen, inert, after this item is chosen, until dismissHeldContextMenu()
-   * removes it, so a panel can open beside it. The native desktop menu closes as usual.
+   * removes it, so a panel can open beside it. With onNextContextMenuPanel() the web menu also
+   * shows that panel while the pointer rests on the item, like a submenu. The native desktop menu
+   * closes as usual.
    */
   keepsMenuOpen?: boolean;
   children?: readonly ContextMenuItem<T>[];

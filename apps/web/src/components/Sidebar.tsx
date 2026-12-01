@@ -278,7 +278,11 @@ import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import { ThreadCustomizeHost } from "./sidebar/ThreadCustomizePopover";
-import { openThreadCustomize } from "./sidebar/threadCustomizeState";
+import {
+  closeThreadCustomize,
+  openThreadCustomize,
+  previewThreadCustomizeFromNextMenu,
+} from "./sidebar/threadCustomizeState";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -3417,6 +3421,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        // Beside the web menu, Customize opens on hover like a submenu; only where it may change
+        // the thread, so a refused permission check never follows a panel that already opened.
+        if (
+          supportsThreadAppearance &&
+          !isMobile &&
+          !window.desktopBridge &&
+          canOperateThreads([thread])
+        ) {
+          previewThreadCustomizeFromNextMenu(threadRef, position);
+        }
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildSidebarThreadMenuItems(
@@ -3477,6 +3491,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ) {
           // Customize keeps its menu on screen for the panel, which will not open now.
           dismissHeldContextMenu();
+          closeThreadCustomize();
           return;
         }
         if (clicked.value?.startsWith("snooze:")) {
