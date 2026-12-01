@@ -37,7 +37,9 @@ import {
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
+  activeThreadSortKey,
   getThreadSortTimestamp,
+  pinOrderKeyBetween,
   planPinnedReorder,
   sortThreads,
   toSortableTimestamp,
@@ -395,6 +397,25 @@ export function resolveSidebarReorderableThreadKeys(input: {
   return { draggableThreadKeys, activeReorderableThreadKeys };
 }
 
+/**
+ * A thread moved to the bottom of a newest-last Active list sorts as a thread opened at the drop:
+ * below every thread there now, and above every thread opened later, which lands at the bottom as
+ * new threads do. The usual key, before the newest thread, would stay below all of them.
+ */
+function placeAtNewestLastBottom(
+  assignments: ReadonlyArray<{ readonly id: string; readonly orderKey: string }>,
+  movedKey: string,
+  aboveKey: string | null | undefined,
+  now: string,
+) {
+  if (assignments.length !== 1 || assignments[0]!.id !== movedKey || aboveKey == null) {
+    return assignments;
+  }
+  const nowKey = activeThreadSortKey({ createdAt: now });
+  const orderKey = nowKey < aboveKey ? pinOrderKeyBetween(nowKey, aboveKey) : null;
+  return orderKey === null ? assignments : [{ id: movedKey, orderKey }];
+}
+
 export function planSidebarThreadDrop(input: {
   readonly activeKey: string;
   readonly activeSection: SidebarSection;
@@ -411,6 +432,8 @@ export function planSidebarThreadDrop(input: {
   readonly activeTimeOrdered?: boolean;
   /** The Active rows are shown in reverse of their stored order (SIDEBAR_ACTIVE_NEWEST_LAST). */
   readonly activeOrderReversed?: boolean;
+  /** When the drop happens; a newest-last move to the bottom is placed as of then. */
+  readonly now?: string;
 }): SidebarThreadDropPlan {
   const {
     activeKey,
@@ -486,12 +509,18 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const assignments = arrange(
-        input.activeOrderReversed ? order.toReversed() : order,
-        activeKeysById,
-        activeReorderableKeys,
-      );
-      if (assignments === null) return { kind: "none" };
+      const storedOrder = input.activeOrderReversed ? order.toReversed() : order;
+      const arranged = arrange(storedOrder, activeKeysById, activeReorderableKeys);
+      if (arranged === null) return { kind: "none" };
+      const assignments =
+        input.activeOrderReversed && input.now !== undefined && storedOrder[0] === activeKey
+          ? placeAtNewestLastBottom(
+              arranged,
+              activeKey,
+              activeKeysById.get(storedOrder[1] ?? ""),
+              input.now,
+            )
+          : arranged;
       return {
         kind: "move-active",
         order,

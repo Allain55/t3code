@@ -287,6 +287,22 @@ describe("sortActiveThreadsByOrderKey", () => {
     ]);
   });
 
+  it("keeps new threads ahead of the short keys moves to the top wrote", () => {
+    // A move above the newest thread wrote these, under the leading tier.
+    const sorted = sortActiveThreadsByOrderKey([
+      { id: "moved-first", createdAt: "2026-03-01T09:00:00.000Z", activeOrderKey: "0e" },
+      { id: "new", createdAt: "2026-03-09T11:00:00.000Z", activeOrderKey: null },
+      { id: "moved-later", createdAt: "2026-03-02T09:00:00.000Z", activeOrderKey: "0t" },
+      { id: "older", createdAt: "2026-03-05T11:00:00.000Z", activeOrderKey: null },
+    ]);
+    expect(sorted.map((thread) => thread.id)).toEqual([
+      "new",
+      "older",
+      "moved-first",
+      "moved-later",
+    ]);
+  });
+
   it("places an arranged thread between unarranged ones without arranging them", () => {
     const newer = { id: "newer", createdAt: "2026-03-09T12:00:00.000Z" };
     const older = { id: "older", createdAt: "2026-03-09T10:00:00.000Z", unsettledAt: null };

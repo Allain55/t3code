@@ -1351,6 +1351,34 @@ describe("Working shelf (beta)", () => {
       expect(plan.assignments[0]!.orderKey > "t").toBe(true);
     });
 
+    it("keeps a thread moved to the bottom of a newest-last list above later new threads", () => {
+      const thread = (id: string, createdAt: string) => ({ id, createdAt });
+      const older = thread("older", "2026-03-01T09:00:00.000Z");
+      const newest = thread("newest", "2026-03-09T09:00:00.000Z");
+      const moved = thread("moved", "2026-02-01T09:00:00.000Z");
+      const keys = new Map([older, newest, moved].map((t) => [t.id, activeThreadSortKey(t)]));
+      const now = "2026-03-09T12:00:00.000Z";
+      // Shown newest last: moved, older, newest; moved is dragged below newest.
+      const plan = planSidebarThreadDrop({
+        activeKey: "moved",
+        activeSection: "active",
+        target: { section: "active", pinnedOrder: [], activeOrder: ["older", "newest", "moved"] },
+        pinnedOrder: [],
+        pinnedKeysById: new Map(),
+        activeOrder: ["moved", "older", "newest"],
+        activeKeysById: keys,
+        activeOrderReversed: true,
+        now,
+      });
+      expect(plan.kind).toBe("move-active");
+      if (plan.kind !== "move-active") return;
+      const key = plan.assignments.find(({ id }) => id === "moved")!.orderKey;
+      // Below the newest thread now, and above a thread opened later, which lands at the bottom.
+      expect(key < keys.get("newest")!).toBe(true);
+      const later = activeThreadSortKey(thread("later", "2026-03-09T12:01:00.000Z"));
+      expect(later < key).toBe(true);
+    });
+
     it("arranges the rows it can write when another row's server cannot store an order", () => {
       const plan = planSidebarThreadDrop({
         activeKey: "a2",
