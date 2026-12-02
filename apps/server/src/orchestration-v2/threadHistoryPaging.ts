@@ -16,10 +16,11 @@ import { THREAD_HISTORY_BUDGET } from "./threadHistoryBudget.ts";
  * thread or the inside of one very long turn, stops at `maxItems` rows.
  */
 export const THREAD_HISTORY_PAGE_POLICY = {
-  maxUserTurns: THREAD_HISTORY_BUDGET.maxUserTurns,
+  maxUserTurns: 10,
   maxItems: 75,
-  maxTurnItems: THREAD_HISTORY_BUDGET.maxTurnItems,
-  maxEncodedBytes: THREAD_HISTORY_BUDGET.maxEncodedBytes,
+  maxTurnItems: 500,
+  maxEncodedBytes: 1_048_576,
+  ...THREAD_HISTORY_BUDGET,
 } as const;
 
 export const THREAD_HISTORY_INLINE_WORK_ITEM_LIMIT = 150;

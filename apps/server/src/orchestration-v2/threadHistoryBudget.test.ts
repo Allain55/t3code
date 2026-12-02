@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import { vi } from "vite-plus/test";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -21,6 +22,9 @@ import {
   THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
 } from "./threadHistoryPaging.ts";
 import { buildBoundedThreadStreamSnapshot } from "./ThreadStream.ts";
+
+// The test setup gives every other test upstream's budget (upstreamHistoryBudget.setup.ts).
+vi.unmock("./threadHistoryBudget.ts");
 
 const layerTest = Layer.mergeAll(
   ProjectionStore.layer.pipe(
@@ -36,10 +40,10 @@ const modelSelection = {
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const PROMPTS = 10;
-// More rows and bytes per prompt than upstream's 500 rows and 1 MiB hold for 8 prompts.
+// More rows and bytes than upstream's budget holds for 8 prompts; under 150 commands, none fold.
 const COMMANDS_PER_PROMPT = 120;
 // The wire omits command output, so the bytes ride on long commands.
-const SCRIPT = "x".repeat(2_000);
+const SCRIPT = "x".repeat(1_000);
 
 it.effect("a thread opens with its newest 8 tool-heavy prompts whole", () =>
   Effect.gen(function* () {
@@ -128,10 +132,7 @@ it.effect("a thread opens with its newest 8 tool-heavy prompts whole", () =>
               parentItemId: null,
               ordinal,
               status: "completed",
-              title: `command ${ordinal}`,
-              input: `echo ${ordinal} ${SCRIPT}`,
-              output: "ok",
-              exitCode: 0,
+              title: null,
               startedAt: nowIso,
               completedAt: nowIso,
               updatedAt: nowIso,
@@ -145,7 +146,13 @@ it.effect("a thread opens with its newest 8 tool-heavy prompts whole", () =>
                     text: `Prompt ${prompt}`,
                     attachments: [],
                   }
-                : { type: "command_execution" }),
+                : {
+                    type: "command_execution",
+                    title: `command ${ordinal}`,
+                    input: `echo ${ordinal} ${SCRIPT}`,
+                    output: "ok",
+                    exitCode: 0,
+                  }),
             })}
           )
         `;
@@ -175,7 +182,13 @@ it.effect("a thread opens with its newest 8 tool-heavy prompts whole", () =>
 
     // Load earlier still brings the rest.
     assert.isNotNull(opened.historyCursor);
-    const older = yield* store.getThreadHistoryPage(threadId, opened.historyCursor!);
+    const older = yield* store.getThreadHistoryPage(
+      threadId,
+      opened.historyCursor!,
+      undefined,
+      undefined,
+      "deferred",
+    );
     assert.deepEqual(
       older.items
         .filter((row) => isThreadHistoryUserTurn(row.item))

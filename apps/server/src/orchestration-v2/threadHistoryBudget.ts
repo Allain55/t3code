@@ -1,9 +1,14 @@
 /**
- * How much history a thread opens with. Upstream's 10 prompts, 500 turn rows and 1 MiB end
- * after 1–3 prompts in tool-heavy threads; this fork opens about 8 of them whole.
+ * Fork: overrides THREAD_HISTORY_PAGE_POLICY so a thread opens with about its newest 8 prompts
+ * whole; upstream's budget ends after 1–3 tool-heavy ones. The bytes stay below the web client's
+ * thread cache limit (THREAD_CACHE_MAX_JSON_LENGTH), so an opened thread is still cached.
  */
-export const THREAD_HISTORY_BUDGET = {
+export const THREAD_HISTORY_BUDGET: {
+  readonly maxUserTurns?: number;
+  readonly maxTurnItems?: number;
+  readonly maxEncodedBytes?: number;
+} = {
   maxUserTurns: 8,
   maxTurnItems: 1_500,
-  maxEncodedBytes: 8 * 1_048_576,
-} as const;
+  maxEncodedBytes: 3.5 * 1_048_576,
+};
