@@ -1,6 +1,6 @@
 import * as NodeSqlite from "node:sqlite";
 
-import { assert, it, vi } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
@@ -64,6 +64,12 @@ import { buildBoundedThreadStreamSnapshot } from "./ThreadStream.ts";
 import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
 
 import { layerReaderDatabase, traceSqlRouting } from "../persistence/testkit/SqliteRouting.ts";
+import { vi } from "vite-plus/test";
+
+// Fork: these fixtures are sized for upstream's history budget; threadHistoryBudget.test.ts covers the fork's.
+vi.mock("./threadHistoryBudget.ts", () => ({
+  THREAD_HISTORY_BUDGET: { maxUserTurns: 10, maxTurnItems: 500, maxEncodedBytes: 1_048_576 },
+}));
 
 declare module "node:sqlite" {
   interface StatementSync {

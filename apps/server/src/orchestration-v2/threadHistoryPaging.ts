@@ -7,6 +7,8 @@ import type {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
+import { THREAD_HISTORY_BUDGET } from "./threadHistoryBudget.ts";
+
 /**
  * Every window stops at the byte budget. A window that holds a user turn also
  * stops at `maxUserTurns` or `maxTurnItems` rows, which keeps ordinary turns
@@ -14,10 +16,10 @@ import * as Schema from "effect/Schema";
  * thread or the inside of one very long turn, stops at `maxItems` rows.
  */
 export const THREAD_HISTORY_PAGE_POLICY = {
-  maxUserTurns: 10,
+  maxUserTurns: THREAD_HISTORY_BUDGET.maxUserTurns,
   maxItems: 75,
-  maxTurnItems: 500,
-  maxEncodedBytes: 1_048_576,
+  maxTurnItems: THREAD_HISTORY_BUDGET.maxTurnItems,
+  maxEncodedBytes: THREAD_HISTORY_BUDGET.maxEncodedBytes,
 } as const;
 
 export const THREAD_HISTORY_INLINE_WORK_ITEM_LIMIT = 150;

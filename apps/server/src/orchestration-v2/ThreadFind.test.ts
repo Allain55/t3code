@@ -1010,7 +1010,13 @@ describe("V2 history materialization", () => {
       const projection = yield* setup;
       yield* putItems(
         Array.from({ length: 80 }, (_, ordinal) =>
-          item(`row:${ordinal}`, ordinal, ordinal < 78 ? "small" : "large ".repeat(200_000)),
+          item(
+            `row:${ordinal}`,
+            ordinal,
+            ordinal < 78
+              ? "small"
+              : "large ".repeat(THREAD_HISTORY_PAGE_POLICY.maxEncodedBytes / 5),
+          ),
         ),
       );
       const snapshot = yield* projection.getThreadSnapshot(threadId);

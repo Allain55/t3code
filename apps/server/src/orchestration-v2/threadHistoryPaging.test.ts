@@ -291,13 +291,17 @@ describe("threadHistoryPaging", () => {
     }
     expect(loaded.map((row) => row.sourceItemId)).toEqual(items.map((row) => row.sourceItemId));
 
-    const large = items
-      .slice(0, 12)
-      .map((row) =>
-        row.item.type === "command_execution"
-          ? { ...row, item: { ...row.item, output: "x".repeat(200_000) } }
-          : row,
-      );
+    const large = items.slice(0, 12).map((row) =>
+      row.item.type === "command_execution"
+        ? {
+            ...row,
+            item: {
+              ...row.item,
+              output: "x".repeat(THREAD_HISTORY_PAGE_POLICY.maxEncodedBytes / 5),
+            },
+          }
+        : row,
+    );
     const bounded = buildBoundedThreadProjection({
       projection: makeProjection(large),
       snapshotSequence: 1,
