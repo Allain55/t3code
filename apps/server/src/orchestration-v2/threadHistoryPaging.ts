@@ -17,6 +17,8 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
+import { THREAD_HISTORY_BUDGET } from "./threadHistoryBudget.ts";
+
 /**
  * Every window stops at the byte budget. A window that holds a user turn also
  * stops at `maxUserTurns` or `maxTurnItems` rows, which keeps ordinary turns
@@ -29,6 +31,7 @@ export const THREAD_HISTORY_PAGE_POLICY = {
   maxTurnItems: 500,
   maxEncodedBytes: 1_048_576,
   trimUnmatchedTurn: true,
+  ...THREAD_HISTORY_BUDGET,
 } as const;
 
 export const THREAD_HISTORY_INLINE_WORK_ITEM_LIMIT = 150;
