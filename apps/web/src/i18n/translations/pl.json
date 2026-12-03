@@ -13298,5 +13298,7 @@
   "1015e6f57e900836": "Litery",
   "6e2bc642c17e5d14": "Usuń ikonę",
   "ab432c8d86c2c95c": "{count, plural, =1 {Czat boczny} few {{count} czaty boczne} many {{count} czatów bocznych} other {{count} czatu bocznego}}",
-  "12af6bb71fe912b1": "{count, plural, one {{count} czat boczny pracuje} few {{count} czaty boczne pracują} many {{count} czatów bocznych pracuje} other {{count} czatu bocznego pracuje}}"
+  "12af6bb71fe912b1": "{count, plural, one {{count} czat boczny pracuje} few {{count} czaty boczne pracują} many {{count} czatów bocznych pracuje} other {{count} czatu bocznego pracuje}}",
+  "a95e53ca5d1393b4": "Zaznaczenie nie zostało skopiowane",
+  "9db675a2d265c235": "Przeglądarka kopiuje tylko w ciągu 5 sekund od kliknięcia. Naciśnij {shortcut}, aby je skopiować."
 }

@@ -13298,5 +13298,7 @@
   "1015e6f57e900836": "Letters",
   "6e2bc642c17e5d14": "Remove icon",
   "ab432c8d86c2c95c": "{count, plural, =1 {Side chat} other {{count} side chats}}",
-  "12af6bb71fe912b1": "{count, plural, one {{count} side chat working} other {{count} side chats working}}"
+  "12af6bb71fe912b1": "{count, plural, one {{count} side chat working} other {{count} side chats working}}",
+  "a95e53ca5d1393b4": "Selection not copied",
+  "9db675a2d265c235": "The browser copies only within 5 seconds of the click. Press {shortcut} to copy it."
 }
