@@ -2,11 +2,10 @@ import { msg } from "gt-react";
 import { useEffect } from "react";
 
 import { m } from "../../i18n/messages";
+import { EDITABLE_SELECTOR } from "../../lib/editableFocus";
 import { isMacPlatform } from "../../lib/utils";
 import { toastManager } from "../ui/toast";
 import { stackedThreadToast } from "../ui/toastHelpers";
-
-const EDITABLE = "input, textarea, [contenteditable]:not([contenteditable='false'])";
 
 function sameRange(a: Range, b: Range): boolean {
   return (
@@ -16,22 +15,24 @@ function sameRange(a: Range, b: Range): boolean {
 }
 
 /**
- * Fork: copies the text a mouse gesture selects in `element` on release, the way Warp does.
- * It copies through the browser's own copy command, so the clipboard gets what Ctrl+C would put
- * there. Browsers allow that only within about 5 seconds of the press; `onBlocked` reports a
- * longer one.
+ * This fork copies what a mouse gesture selects in `element` on release, as Warp does, through
+ * the browser's copy command, so the clipboard gets what Ctrl+C would. Browsers allow that only
+ * within 5 seconds of the press; `onBlocked` reports a longer gesture.
  */
 export function observeCopyOnSelect(element: HTMLElement, onBlocked: () => void): () => void {
   const document = element.ownerDocument;
   const view = document.defaultView!;
   // The selection when a press in `element` began; undefined when no such press is under way.
   let before: Range | null | undefined;
+  const forget = () => {
+    before = undefined;
+  };
 
   const onPointerDown = (event: PointerEvent) => {
     before = undefined;
-    if (!event.isPrimary || event.button !== 0 || event.pointerType !== "mouse") return;
+    if (event.button !== 0 || event.pointerType !== "mouse") return;
     const target = event.target as Element | null;
-    if (!target || !element.contains(target) || target.closest(EDITABLE)) return;
+    if (!target || !element.contains(target) || target.closest(EDITABLE_SELECTOR)) return;
     const selection = document.getSelection();
     before =
       selection && !selection.isCollapsed && selection.rangeCount > 0
@@ -55,26 +56,37 @@ export function observeCopyOnSelect(element: HTMLElement, onBlocked: () => void)
   };
 
   document.addEventListener("pointerdown", onPointerDown, true);
+  // A press that drags the selected text or opens the context menu (Ctrl+click on a Mac) made no
+  // selection, even if a mouseup follows.
+  view.addEventListener("pointercancel", forget, true);
+  document.addEventListener("dragstart", forget, true);
+  document.addEventListener("contextmenu", forget, true);
   view.addEventListener("mouseup", onMouseUp, true);
   return () => {
     document.removeEventListener("pointerdown", onPointerDown, true);
+    view.removeEventListener("pointercancel", forget, true);
+    document.removeEventListener("dragstart", forget, true);
+    document.removeEventListener("contextmenu", forget, true);
     view.removeEventListener("mouseup", onMouseUp, true);
   };
 }
 
 function reportBlockedCopy() {
   const shortcut = isMacPlatform(navigator.platform) ? "⌘C" : "Ctrl+C";
-  toastManager.add(
-    stackedThreadToast({
+  toastManager.add({
+    ...stackedThreadToast({
       type: "info",
       title: m(msg("Selection not copied")),
       description: m(
-        msg("The browser copies only within 5 seconds of the click. Press {shortcut} to copy it.", {
-          shortcut,
-        }),
+        msg(
+          "A selection that takes over 5 seconds can't be copied automatically. Press {shortcut} to copy it.",
+          { shortcut },
+        ),
       ),
     }),
-  );
+    // Repeated long drags update one toast instead of stacking copies of it.
+    id: "copy-on-select-blocked",
+  });
 }
 
 export function useCopyOnSelect(viewport: HTMLElement | null): void {

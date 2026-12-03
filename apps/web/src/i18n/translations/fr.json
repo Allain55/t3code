@@ -13292,5 +13292,5 @@
   "ab432c8d86c2c95c": "{count, plural, =1 {Discussion annexe} other {{count} discussions annexes}}",
   "12af6bb71fe912b1": "{count, plural, one {{count} discussion annexe en cours} other {{count} discussions annexes en cours}}",
   "a95e53ca5d1393b4": "Sélection non copiée",
-  "9db675a2d265c235": "Le navigateur ne copie que dans les 5 secondes suivant le clic. Appuyez sur {shortcut} pour la copier."
+  "2efb0ec2965c7ccf": "Une sélection qui prend plus de 5 secondes ne peut pas être copiée automatiquement. Appuyez sur {shortcut} pour la copier."
 }

@@ -13292,5 +13292,5 @@
   "ab432c8d86c2c95c": "{count, plural, =1 {Chat paralelo} other {{count} chats paralelos}}",
   "12af6bb71fe912b1": "{count, plural, one {{count} chat paralelo trabalhando} other {{count} chats paralelos trabalhando}}",
   "a95e53ca5d1393b4": "Seleção não copiada",
-  "9db675a2d265c235": "O navegador só copia até 5 segundos após o clique. Pressione {shortcut} para copiá-la."
+  "2efb0ec2965c7ccf": "Uma seleção que leva mais de 5 segundos não pode ser copiada automaticamente. Pressione {shortcut} para copiá-la."
 }
