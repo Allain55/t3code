@@ -13147,5 +13147,7 @@
   "3c16eb58fc7d5272": "Personalizar hilo",
   "3ff5bdeee066ecd3": "Personalizar hilo…",
   "edf186ac91a75596": [["count", "plural", { "=1": "Chat lateral", "other": [["count"], " chats laterales"] }]],
-  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " chat lateral trabajando"], "other": [["count"], " chats laterales trabajando"] }]]
+  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " chat lateral trabajando"], "other": [["count"], " chats laterales trabajando"] }]],
+  "70959e272b349152": "Selección no copiada",
+  "d194e552b7a9c230": ["Una selección que tarda más de 5 segundos no se puede copiar automáticamente. Pulsa ", ["shortcut"], " para copiarla."]
 }

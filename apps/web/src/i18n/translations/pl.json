@@ -13961,5 +13961,7 @@
   "3c16eb58fc7d5272": "Dostosuj wątek",
   "3ff5bdeee066ecd3": "Dostosuj wątek…",
   "edf186ac91a75596": [["count", "plural", { "=1": "Czat boczny", "few": [["count"], " czaty boczne"], "many": [["count"], " czatów bocznych"], "other": [["count"], " czatu bocznego"] }]],
-  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " czat boczny pracuje"], "few": [["count"], " czaty boczne pracują"], "many": [["count"], " czatów bocznych pracuje"], "other": [["count"], " czatu bocznego pracuje"] }]]
+  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " czat boczny pracuje"], "few": [["count"], " czaty boczne pracują"], "many": [["count"], " czatów bocznych pracuje"], "other": [["count"], " czatu bocznego pracuje"] }]],
+  "70959e272b349152": "Zaznaczenie nie zostało skopiowane",
+  "d194e552b7a9c230": ["Zaznaczenia trwającego dłużej niż 5 sekund nie można skopiować automatycznie. Naciśnij ", ["shortcut"], ", aby je skopiować."]
 }

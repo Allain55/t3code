@@ -13401,5 +13401,7 @@
   "3c16eb58fc7d5272": "Thread anpassen",
   "3ff5bdeee066ecd3": "Thread anpassen…",
   "edf186ac91a75596": [["count", "plural", { "=1": "Nebenchat", "other": [["count"], " Nebenchats"] }]],
-  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " Nebenchat arbeitet"], "other": [["count"], " Nebenchats arbeiten"] }]]
+  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " Nebenchat arbeitet"], "other": [["count"], " Nebenchats arbeiten"] }]],
+  "70959e272b349152": "Auswahl nicht kopiert",
+  "d194e552b7a9c230": ["Eine Auswahl, die länger als 5 Sekunden dauert, kann nicht automatisch kopiert werden. Drücke ", ["shortcut"], ", um sie zu kopieren."]
 }

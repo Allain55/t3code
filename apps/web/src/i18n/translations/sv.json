@@ -12887,5 +12887,7 @@
   "3c16eb58fc7d5272": "Anpassa tråd",
   "3ff5bdeee066ecd3": "Anpassa tråd…",
   "edf186ac91a75596": [["count", "plural", { "=1": "Sidochatt", "other": [["count"], " sidochattar"] }]],
-  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " sidochatt arbetar"], "other": [["count"], " sidochattar arbetar"] }]]
+  "a8d5e2f78fb83a97": [["count", "plural", { "one": [["count"], " sidochatt arbetar"], "other": [["count"], " sidochattar arbetar"] }]],
+  "70959e272b349152": "Markeringen kopierades inte",
+  "d194e552b7a9c230": ["En markering som tar längre än 5 sekunder kan inte kopieras automatiskt. Tryck på ", ["shortcut"], " för att kopiera den."]
 }
