@@ -25504,5 +25504,11 @@
         "other": [["count"], " czatu bocznego pracuje"]
       }
     ]
+  ],
+  "70959e272b349152": "Zaznaczenie nie zostało skopiowane",
+  "d194e552b7a9c230": [
+    "Zaznaczenia trwającego dłużej niż 5 sekund nie można skopiować automatycznie. Naciśnij ",
+    ["shortcut"],
+    ", aby je skopiować."
   ]
 }

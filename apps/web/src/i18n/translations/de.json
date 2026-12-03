@@ -23858,5 +23858,11 @@
       "plural",
       { "one": [["count"], " Nebenchat arbeitet"], "other": [["count"], " Nebenchats arbeiten"] }
     ]
+  ],
+  "70959e272b349152": "Auswahl nicht kopiert",
+  "d194e552b7a9c230": [
+    "Eine Auswahl, die länger als 5 Sekunden dauert, kann nicht automatisch kopiert werden. Drücke ",
+    ["shortcut"],
+    ", um sie zu kopieren."
   ]
 }

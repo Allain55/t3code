@@ -23898,5 +23898,11 @@
         "other": [["count"], " discussions annexes en cours"]
       }
     ]
+  ],
+  "70959e272b349152": "Sélection non copiée",
+  "d194e552b7a9c230": [
+    "Une sélection qui prend plus de 5 secondes ne peut pas être copiée automatiquement. Appuyez sur ",
+    ["shortcut"],
+    " pour la copier."
   ]
 }

@@ -23479,5 +23479,11 @@
       "plural",
       { "one": [["count"], " side chat working"], "other": [["count"], " side chats working"] }
     ]
+  ],
+  "70959e272b349152": "Selection not copied",
+  "d194e552b7a9c230": [
+    "A selection that takes over 5 seconds can't be copied automatically. Press ",
+    ["shortcut"],
+    " to copy it."
   ]
 }
