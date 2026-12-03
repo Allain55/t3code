@@ -13290,5 +13290,7 @@
   "1015e6f57e900836": "Buchstaben",
   "6e2bc642c17e5d14": "Symbol entfernen",
   "ab432c8d86c2c95c": "{count, plural, =1 {Nebenchat} other {{count} Nebenchats}}",
-  "12af6bb71fe912b1": "{count, plural, one {{count} Nebenchat arbeitet} other {{count} Nebenchats arbeiten}}"
+  "12af6bb71fe912b1": "{count, plural, one {{count} Nebenchat arbeitet} other {{count} Nebenchats arbeiten}}",
+  "a95e53ca5d1393b4": "Auswahl nicht kopiert",
+  "2efb0ec2965c7ccf": "Eine Auswahl, die länger als 5 Sekunden dauert, kann nicht automatisch kopiert werden. Drücke {shortcut}, um sie zu kopieren."
 }

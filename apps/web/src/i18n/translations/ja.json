@@ -13226,5 +13226,7 @@
   "1015e6f57e900836": "文字",
   "6e2bc642c17e5d14": "アイコンを削除",
   "ab432c8d86c2c95c": "{count, plural, =1 {サイドチャット} other {サイドチャット {count} 件}}",
-  "12af6bb71fe912b1": "{count, plural, other {{count} 件のサイドチャットが作業中}}"
+  "12af6bb71fe912b1": "{count, plural, other {{count} 件のサイドチャットが作業中}}",
+  "a95e53ca5d1393b4": "選択範囲はコピーされていません",
+  "2efb0ec2965c7ccf": "5秒以上かけた選択は自動でコピーできません。{shortcut} を押してコピーしてください。"
 }

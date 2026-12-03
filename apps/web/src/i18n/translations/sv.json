@@ -13297,5 +13297,7 @@
   "1015e6f57e900836": "Bokstäver",
   "6e2bc642c17e5d14": "Ta bort ikon",
   "ab432c8d86c2c95c": "{count, plural, =1 {Sidochatt} other {{count} sidochattar}}",
-  "12af6bb71fe912b1": "{count, plural, one {{count} sidochatt arbetar} other {{count} sidochattar arbetar}}"
+  "12af6bb71fe912b1": "{count, plural, one {{count} sidochatt arbetar} other {{count} sidochattar arbetar}}",
+  "a95e53ca5d1393b4": "Markeringen kopierades inte",
+  "2efb0ec2965c7ccf": "En markering som tar längre än 5 sekunder kan inte kopieras automatiskt. Tryck på {shortcut} för att kopiera den."
 }

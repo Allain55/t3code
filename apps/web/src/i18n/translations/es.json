@@ -13285,5 +13285,7 @@
   "1015e6f57e900836": "Letras",
   "6e2bc642c17e5d14": "Quitar icono",
   "ab432c8d86c2c95c": "{count, plural, =1 {Chat lateral} other {{count} chats laterales}}",
-  "12af6bb71fe912b1": "{count, plural, one {{count} chat lateral trabajando} other {{count} chats laterales trabajando}}"
+  "12af6bb71fe912b1": "{count, plural, one {{count} chat lateral trabajando} other {{count} chats laterales trabajando}}",
+  "a95e53ca5d1393b4": "Selección no copiada",
+  "2efb0ec2965c7ccf": "Una selección que tarda más de 5 segundos no se puede copiar automáticamente. Pulsa {shortcut} para copiarla."
 }

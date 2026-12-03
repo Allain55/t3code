@@ -1,4 +1,4 @@
-const EDITABLE_SELECTOR = [
+export const EDITABLE_SELECTOR = [
   "input",
   "textarea",
   "select",

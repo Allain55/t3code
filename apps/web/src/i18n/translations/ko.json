@@ -13223,5 +13223,7 @@
   "1015e6f57e900836": "글자",
   "6e2bc642c17e5d14": "아이콘 제거",
   "ab432c8d86c2c95c": "{count, plural, =1 {사이드 채팅} other {사이드 채팅 {count}개}}",
-  "12af6bb71fe912b1": "{count, plural, other {사이드 채팅 {count}개 작업 중}}"
+  "12af6bb71fe912b1": "{count, plural, other {사이드 채팅 {count}개 작업 중}}",
+  "a95e53ca5d1393b4": "선택 항목이 복사되지 않았습니다",
+  "2efb0ec2965c7ccf": "5초 넘게 걸린 선택은 자동으로 복사할 수 없습니다. {shortcut}을(를) 눌러 복사하세요."
 }
