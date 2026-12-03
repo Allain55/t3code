@@ -23449,5 +23449,11 @@
         "other": [["count"], " chats paralelos trabalhando"]
       }
     ]
+  ],
+  "70959e272b349152": "Seleção não copiada",
+  "d194e552b7a9c230": [
+    "Uma seleção que leva mais de 5 segundos não pode ser copiada automaticamente. Pressione ",
+    ["shortcut"],
+    " para copiá-la."
   ]
 }

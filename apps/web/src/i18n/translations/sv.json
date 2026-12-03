@@ -23279,5 +23279,11 @@
       "plural",
       { "one": [["count"], " sidochatt arbetar"], "other": [["count"], " sidochattar arbetar"] }
     ]
+  ],
+  "70959e272b349152": "Markeringen kopierades inte",
+  "d194e552b7a9c230": [
+    "En markering som tar längre än 5 sekunder kan inte kopieras automatiskt. Tryck på ",
+    ["shortcut"],
+    " för att kopiera den."
   ]
 }
