@@ -25510,5 +25510,35 @@
     "Zaznaczenia trwającego dłużej niż 5 sekund nie można skopiować automatycznie. Naciśnij ",
     ["shortcut"],
     ", aby je skopiować."
-  ]
+  ],
+  "5713966ec31e9ddf": [
+    "Notatki mieszczą do ",
+    ["limit"],
+    " znaków, a te zadania by ten limit przekroczyły."
+  ],
+  "87932ed4dc9e8add": "Nie udało się dodać do notatek",
+  "6416da06b2619365": "Dodano do notatek",
+  "a92bfcad0a7b76a4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Zadanie jest",
+        "few": [["count"], " zadania są"],
+        "many": [["count"], " zadań jest"],
+        "other": [["count"], " zadania są"]
+      }
+    ],
+    " na końcu notatek wątku."
+  ],
+  "4729c16429f28462": "Notatki",
+  "5d70d8f4b4a9f151": "Notatki",
+  "963a30f2d6d247a1": ["Nie zapisano: ", ["error"]],
+  "d851a5cb6615c8ea": "Nigdy nie trafia do agenta. Zacznij wiersz od [ ], aby dodać zadanie.",
+  "5ed36fae5e9b5d09": ["Zrobione: ", ["task"]],
+  "767248ce9b07d300": ["Do zrobienia: ", ["task"]],
+  "7a136dbb46ce8b80": "Zamień zadanie na zwykły tekst",
+  "779c37502d724840": "Zamień wiersz na zadanie",
+  "b7f2eee1bcde2533": "Dodaj do notatek jako zadania",
+  "5cd6f0f18203568e": "Dodaj do notatek"
 }

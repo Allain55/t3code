@@ -23626,5 +23626,30 @@
     "En markering som tar längre än 5 sekunder kan inte kopieras automatiskt. Tryck på ",
     ["shortcut"],
     " för att kopiera den."
-  ]
+  ],
+  "5713966ec31e9ddf": [
+    "Anteckningarna rymmer högst ",
+    ["limit"],
+    " tecken, och de här uppgifterna skulle gå över det."
+  ],
+  "87932ed4dc9e8add": "Kunde inte lägga till i anteckningarna",
+  "6416da06b2619365": "Tillagt i anteckningar",
+  "a92bfcad0a7b76a4": [
+    [
+      "count",
+      "plural",
+      { "=1": "Uppgiften ligger", "other": ["De ", ["count"], " uppgifterna ligger"] }
+    ],
+    " sist i trådens anteckningar."
+  ],
+  "4729c16429f28462": "Anteckningar",
+  "5d70d8f4b4a9f151": "Anteckningar",
+  "963a30f2d6d247a1": ["Inte sparat: ", ["error"]],
+  "d851a5cb6615c8ea": "Skickas aldrig till agenten. Börja en rad med [ ] för en uppgift.",
+  "5ed36fae5e9b5d09": ["Klar: ", ["task"]],
+  "767248ce9b07d300": ["Att göra: ", ["task"]],
+  "7a136dbb46ce8b80": "Gör uppgiften till vanlig text",
+  "779c37502d724840": "Gör raden till en uppgift",
+  "b7f2eee1bcde2533": "Lägg till i anteckningar som uppgifter",
+  "5cd6f0f18203568e": "Lägg till i anteckningar"
 }

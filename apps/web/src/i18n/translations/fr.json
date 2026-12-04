@@ -23904,5 +23904,30 @@
     "Une sélection qui prend plus de 5 secondes ne peut pas être copiée automatiquement. Appuyez sur ",
     ["shortcut"],
     " pour la copier."
-  ]
+  ],
+  "5713966ec31e9ddf": [
+    "Les notes contiennent au plus ",
+    ["limit"],
+    " caractères, et ces tâches dépasseraient cette limite."
+  ],
+  "87932ed4dc9e8add": "Impossible d'ajouter aux notes",
+  "6416da06b2619365": "Ajouté aux notes",
+  "a92bfcad0a7b76a4": [
+    [
+      "count",
+      "plural",
+      { "=1": "La tâche se trouve", "other": ["Les ", ["count"], " tâches se trouvent"] }
+    ],
+    " à la fin des notes du fil."
+  ],
+  "4729c16429f28462": "Notes",
+  "5d70d8f4b4a9f151": "Notes",
+  "963a30f2d6d247a1": ["Non enregistré : ", ["error"]],
+  "d851a5cb6615c8ea": "Jamais envoyé à l'agent. Commencez une ligne par [ ] pour créer une tâche.",
+  "5ed36fae5e9b5d09": ["Terminé : ", ["task"]],
+  "767248ce9b07d300": ["À faire : ", ["task"]],
+  "7a136dbb46ce8b80": "Transformer la tâche en texte simple",
+  "779c37502d724840": "Transformer la ligne en tâche",
+  "b7f2eee1bcde2533": "Ajouter aux notes comme tâches",
+  "5cd6f0f18203568e": "Ajouter aux notes"
 }

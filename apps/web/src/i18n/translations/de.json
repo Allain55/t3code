@@ -23864,5 +23864,30 @@
     "Eine Auswahl, die länger als 5 Sekunden dauert, kann nicht automatisch kopiert werden. Drücke ",
     ["shortcut"],
     ", um sie zu kopieren."
-  ]
+  ],
+  "5713966ec31e9ddf": [
+    "Die Notizen fassen bis zu ",
+    ["limit"],
+    " Zeichen, und diese Aufgaben würden darüber hinausgehen."
+  ],
+  "87932ed4dc9e8add": "Konnte nicht zu den Notizen hinzugefügt werden",
+  "6416da06b2619365": "Zu Notizen hinzugefügt",
+  "a92bfcad0a7b76a4": [
+    [
+      "count",
+      "plural",
+      { "=1": "Die Aufgabe steht", "other": ["Die ", ["count"], " Aufgaben stehen"] }
+    ],
+    " am Ende der Notizen des Threads."
+  ],
+  "4729c16429f28462": "Notizen",
+  "5d70d8f4b4a9f151": "Notizen",
+  "963a30f2d6d247a1": ["Nicht gespeichert: ", ["error"]],
+  "d851a5cb6615c8ea": "Wird nie an den Agenten gesendet. Beginne eine Zeile mit [ ] für eine Aufgabe.",
+  "5ed36fae5e9b5d09": ["Erledigt: ", ["task"]],
+  "767248ce9b07d300": ["Aufgabe: ", ["task"]],
+  "7a136dbb46ce8b80": "Aufgabe in normalen Text umwandeln",
+  "779c37502d724840": "Zeile in eine Aufgabe umwandeln",
+  "b7f2eee1bcde2533": "Zu Notizen hinzufügen, als Aufgaben",
+  "5cd6f0f18203568e": "Zu Notizen hinzufügen"
 }

@@ -23485,5 +23485,26 @@
     "A selection that takes over 5 seconds can't be copied automatically. Press ",
     ["shortcut"],
     " to copy it."
-  ]
+  ],
+  "5713966ec31e9ddf": [
+    "The notes hold up to ",
+    ["limit"],
+    " characters, and these to-dos would go past that."
+  ],
+  "87932ed4dc9e8add": "Could not add to notes",
+  "6416da06b2619365": "Added to notes",
+  "a92bfcad0a7b76a4": [
+    ["count", "plural", { "=1": "The to-do is", "other": ["The ", ["count"], " to-dos are"] }],
+    " at the end of the thread's notes."
+  ],
+  "4729c16429f28462": "Notes",
+  "5d70d8f4b4a9f151": "Notes",
+  "963a30f2d6d247a1": ["Not saved: ", ["error"]],
+  "d851a5cb6615c8ea": "Never sent to the agent. Start a line with [ ] for a to-do.",
+  "5ed36fae5e9b5d09": ["Done: ", ["task"]],
+  "767248ce9b07d300": ["To-do: ", ["task"]],
+  "7a136dbb46ce8b80": "Make the to-do plain text",
+  "779c37502d724840": "Make the line a to-do",
+  "b7f2eee1bcde2533": "Add to notes as to-dos",
+  "5cd6f0f18203568e": "Add to notes"
 }

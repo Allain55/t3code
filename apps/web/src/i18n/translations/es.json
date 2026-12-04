@@ -23796,5 +23796,26 @@
     "Una selección que tarda más de 5 segundos no se puede copiar automáticamente. Pulsa ",
     ["shortcut"],
     " para copiarla."
-  ]
+  ],
+  "5713966ec31e9ddf": [
+    "Las notas admiten hasta ",
+    ["limit"],
+    " caracteres y estas tareas superarían ese límite."
+  ],
+  "87932ed4dc9e8add": "No se pudo añadir a las notas",
+  "6416da06b2619365": "Añadido a las notas",
+  "a92bfcad0a7b76a4": [
+    ["count", "plural", { "=1": "La tarea está", "other": ["Las ", ["count"], " tareas están"] }],
+    " al final de las notas del hilo."
+  ],
+  "4729c16429f28462": "Notas",
+  "5d70d8f4b4a9f151": "Notas",
+  "963a30f2d6d247a1": ["No guardado: ", ["error"]],
+  "d851a5cb6615c8ea": "Nunca se envía al agente. Empieza una línea con [ ] para crear una tarea.",
+  "5ed36fae5e9b5d09": ["Hecha: ", ["task"]],
+  "767248ce9b07d300": ["Tarea: ", ["task"]],
+  "7a136dbb46ce8b80": "Convertir la tarea en texto normal",
+  "779c37502d724840": "Convertir la línea en tarea",
+  "b7f2eee1bcde2533": "Añadir a notas como tareas",
+  "5cd6f0f18203568e": "Añadir a notas"
 }

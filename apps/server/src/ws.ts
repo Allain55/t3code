@@ -159,6 +159,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
+import * as ThreadNotes from "./notes/ThreadNotes.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
@@ -3435,6 +3436,7 @@ const layerWsRpc = (
         const npmRelease = yield* NpmRelease.NpmRelease;
         const config = yield* ServerConfig.ServerConfig;
         const storageCleanup = yield* StorageCleanup.StorageCleanup;
+        const threadNotes = yield* ThreadNotes.ThreadNotes;
         const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
         const peerLinks = yield* PeerLinks.PeerLinks;
@@ -4684,6 +4686,8 @@ const layerWsRpc = (
           [WS_METHODS.shellOpenInEditor]: (input) => externalLauncher.launchEditor(input),
           // Normalized, so the opener gets the URL the schema checked, without stray control characters.
           [WS_METHODS.shellOpenUrl]: (input) => externalLauncher.openLink(new URL(input.url).href),
+          [WS_METHODS.threadNotesRead]: (input) => threadNotes.read(input),
+          [WS_METHODS.threadNotesWrite]: (input) => threadNotes.write(input),
           [WS_METHODS.filesystemGetMetadata]: (input) => workspaceFileSystem.getMetadata(input),
           [WS_METHODS.filesystemBrowse]: (input) =>
             workspaceEntries.browse(input).pipe(
