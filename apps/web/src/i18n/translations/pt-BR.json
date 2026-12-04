@@ -13292,5 +13292,18 @@
   "ab432c8d86c2c95c": "{count, plural, =1 {Chat paralelo} other {{count} chats paralelos}}",
   "12af6bb71fe912b1": "{count, plural, one {{count} chat paralelo trabalhando} other {{count} chats paralelos trabalhando}}",
   "a95e53ca5d1393b4": "Seleção não copiada",
-  "2efb0ec2965c7ccf": "Uma seleção que leva mais de 5 segundos não pode ser copiada automaticamente. Pressione {shortcut} para copiá-la."
+  "2efb0ec2965c7ccf": "Uma seleção que leva mais de 5 segundos não pode ser copiada automaticamente. Pressione {shortcut} para copiá-la.",
+  "2621f4d9715128bf": "Adicionar a seleção às notas como tarefas",
+  "c22af437384d040b": "Adicionar às notas",
+  "aec2b493d2b01445": "Notas",
+  "36a002730e017c54": "Não salvo: {error}",
+  "b996c5cc2f6c0eca": "Concluída: {task}",
+  "8d54e579e59ec811": "Tarefa: {task}",
+  "a75b18c2ae6173e4": "Nunca é enviado ao agente. Comece uma linha com [ ] para criar uma tarefa.",
+  "0d1932a1b656dd3d": "Transformar a tarefa em texto simples",
+  "6c5fa77c4b8b1a1e": "Transformar a linha em tarefa",
+  "4fb8f0ae87d2f2bf": "Não foi possível adicionar às notas",
+  "709b8850f31c584a": "Adicionado às notas",
+  "5bd69e4112b56ebf": "{count, plural, =1 {A tarefa está} other {As {count} tarefas estão}} no fim das notas da conversa.",
+  "1e08d3c395347846": "Notas"
 }
