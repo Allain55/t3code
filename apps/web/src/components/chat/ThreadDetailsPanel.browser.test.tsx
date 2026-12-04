@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   hasServerThread: true,
   statusAtom: null as unknown,
   refsAtom: null as unknown,
+  notesCapable: false,
+  notesWritable: true,
 }));
 
 // The read of t3.json is a cache: a re-read is the only way to see what is on disk now.
@@ -103,7 +105,12 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
                 EnvironmentId.make("environment"),
                 {
                   scratchWorkspaceRoot: SCRATCH_ROOT,
-                  environment: { capabilities: { pullRequests: true } },
+                  environment: {
+                    capabilities: {
+                      pullRequests: true,
+                      ...(state.notesCapable ? { threadNotes: true } : {}),
+                    },
+                  },
                 },
               ],
             ]
@@ -131,6 +138,19 @@ vi.mock(import("~/state/session"), async (importOriginal) => {
       ...actual.environmentSession,
       sessionStateAtom: (() => session) as never,
     },
+  };
+});
+// The thread's notes come from a fake server; write access follows `state.notesWritable`.
+vi.mock(import("~/state/threadNotes"), async (importOriginal) => {
+  const { createThreadNotes } = await import("~/state/threadNotesStore");
+  return {
+    ...(await importOriginal()),
+    threadNotes: createThreadNotes({
+      debounceMs: 0,
+      read: async () => AsyncResult.success({ text: "- [ ] check the relay" }),
+      write: async () => AsyncResult.success(undefined),
+    }),
+    threadNotesWritableAtom: (() => Atom.make(state.notesWritable)) as never,
   };
 });
 // Neither folder is a repository by default, which is what the server reports for both.
@@ -209,6 +229,8 @@ function setup(input: {
   state.folder = input.folder;
   state.pullRequests = input.pullRequests ?? [];
   state.hasServerThread = input.hasServerThread ?? true;
+  state.notesCapable = false;
+  state.notesWritable = true;
   state.statusAtom = input.repo
     ? Atom.make(
         AsyncResult.success({
@@ -470,4 +492,39 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     worktreePath: null,
     envMode: "worktree",
   });
+});
+
+it("shows no Notes on a server without this fork's notes", async () => {
+  using fixture = setup({ workspaceRoot: "/work/plain", folder: "/work/plain" });
+
+  await using _screen = await render(<Panel fixture={fixture} />);
+
+  await expect.element(page.getByRole("region", { name: "Workspace" })).toBeVisible();
+  expect(page.getByRole("textbox", { name: "Notes" }).query()).toBeNull();
+});
+
+it("shows Notes, editable, on a server that keeps this fork's notes", async () => {
+  using fixture = setup({ workspaceRoot: "/work/plain", folder: "/work/plain" });
+  state.notesCapable = true;
+
+  await using _screen = await render(<Panel fixture={fixture} />);
+
+  await expect
+    .element(page.getByRole("textbox", { name: "Notes" }))
+    .toHaveAttribute("contenteditable", "true");
+  await expect
+    .element(page.getByRole("checkbox", { name: "To-do: check the relay" }))
+    .toBeVisible();
+});
+
+it("shows Notes read-only to a session that may not change them", async () => {
+  using fixture = setup({ workspaceRoot: "/work/plain", folder: "/work/plain" });
+  state.notesCapable = true;
+  state.notesWritable = false;
+
+  await using _screen = await render(<Panel fixture={fixture} />);
+
+  await expect
+    .element(page.getByRole("textbox", { name: "Notes" }))
+    .toHaveAttribute("contenteditable", "false");
 });

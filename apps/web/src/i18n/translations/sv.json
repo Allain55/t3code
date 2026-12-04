@@ -13300,7 +13300,7 @@
   "12af6bb71fe912b1": "{count, plural, one {{count} sidochatt arbetar} other {{count} sidochattar arbetar}}",
   "a95e53ca5d1393b4": "Markeringen kopierades inte",
   "2efb0ec2965c7ccf": "En markering som tar längre än 5 sekunder kan inte kopieras automatiskt. Tryck på {shortcut} för att kopiera den.",
-  "2621f4d9715128bf": "Lägg till markeringen i anteckningarna som uppgifter",
+  "c64ce0c7042bbb35": "Lägg till i anteckningar som uppgifter",
   "c22af437384d040b": "Lägg till i anteckningar",
   "aec2b493d2b01445": "Anteckningar",
   "36a002730e017c54": "Inte sparat: {error}",
@@ -13312,5 +13312,7 @@
   "4fb8f0ae87d2f2bf": "Kunde inte lägga till i anteckningarna",
   "709b8850f31c584a": "Tillagt i anteckningar",
   "5bd69e4112b56ebf": "{count, plural, =1 {Uppgiften ligger} other {De {count} uppgifterna ligger}} sist i trådens anteckningar.",
-  "1e08d3c395347846": "Anteckningar"
+  "1e08d3c395347846": "Anteckningar",
+  "a3f488b311b42bbf": "Åtgärder för markeringen",
+  "bfa96b97a86fd611": "Anteckningarna rymmer högst {limit} tecken, och de här uppgifterna skulle gå över det."
 }

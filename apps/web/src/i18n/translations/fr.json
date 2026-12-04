@@ -13293,7 +13293,7 @@
   "12af6bb71fe912b1": "{count, plural, one {{count} discussion annexe en cours} other {{count} discussions annexes en cours}}",
   "a95e53ca5d1393b4": "Sélection non copiée",
   "2efb0ec2965c7ccf": "Une sélection qui prend plus de 5 secondes ne peut pas être copiée automatiquement. Appuyez sur {shortcut} pour la copier.",
-  "2621f4d9715128bf": "Ajouter la sélection aux notes comme tâches",
+  "c64ce0c7042bbb35": "Ajouter aux notes comme tâches",
   "c22af437384d040b": "Ajouter aux notes",
   "aec2b493d2b01445": "Notes",
   "36a002730e017c54": "Non enregistré : {error}",
@@ -13305,5 +13305,7 @@
   "4fb8f0ae87d2f2bf": "Impossible d'ajouter aux notes",
   "709b8850f31c584a": "Ajouté aux notes",
   "5bd69e4112b56ebf": "{count, plural, =1 {La tâche se trouve} other {Les {count} tâches se trouvent}} à la fin des notes du fil.",
-  "1e08d3c395347846": "Notes"
+  "1e08d3c395347846": "Notes",
+  "a3f488b311b42bbf": "Actions sur la sélection",
+  "bfa96b97a86fd611": "Les notes contiennent au plus {limit} caractères, et ces tâches dépasseraient cette limite."
 }

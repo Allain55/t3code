@@ -10,8 +10,8 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { Button } from "../ui/button";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
-import type { ThreadNotes } from "./threadNotesStore";
-import { noteDocToText, noteTextToDoc } from "./threadNotesText";
+import { noteDocToText, noteTextToDoc } from "../../lib/threadNotesText";
+import type { ThreadNotes } from "../../state/threadNotesStore";
 
 /** This fork's private notes for one thread: text and to-dos the agent never sees. */
 export function ThreadDetailsNotes({
@@ -39,7 +39,7 @@ export function ThreadDetailsNotes({
     <ThreadDetailsSection headingId="thread-details-notes-heading" title={gt("Notes")}>
       {note.text !== null ? (
         <NotesEditor
-          key={`${environmentId}:${threadId}:${editable}`}
+          key={`${environmentId}:${threadId}`}
           threadRef={threadRef}
           notes={notes}
           text={note.text}
@@ -60,9 +60,18 @@ export function ThreadDetailsNotes({
         <div className="mx-2.5 h-14 rounded-lg border border-border/60" aria-busy="true" />
       )}
       {note.saveError !== null ? (
-        <p role="status" className="px-2.5 pt-1 text-2xs text-destructive-foreground">
-          {gt("Not saved: {error}", { error: note.saveError })}
-        </p>
+        <div className="flex items-start gap-2 px-2.5 pt-1 text-2xs text-destructive-foreground">
+          <p role="status" className="min-w-0 flex-1 wrap-anywhere">
+            {gt("Not saved: {error}", { error: note.saveError })}
+          </p>
+          <Button
+            variant="ghost-muted"
+            size="micro"
+            onClick={() => notes.flush({ environmentId, threadId })}
+          >
+            {gt("Retry")}
+          </Button>
+        </div>
       ) : null}
     </ThreadDetailsSection>
   );
@@ -80,6 +89,7 @@ function NotesEditor({
   readonly editable: boolean;
 }) {
   const gt = useGT();
+  const hint = gt("Never sent to the agent. Start a line with [ ] for a to-do.");
   // The text this editor last showed or wrote, so only changes from elsewhere replace its content.
   const shown = useRef(text);
   const editor = useEditor({
@@ -127,6 +137,7 @@ function NotesEditor({
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": gt("Notes"),
+        "aria-placeholder": hint,
         class: "thread-notes-editor min-h-14 py-2 pr-8 pl-2.5 outline-none",
       },
     },
@@ -150,8 +161,14 @@ function NotesEditor({
     editor.commands.setContent(noteTextToDoc(text), { emitUpdate: false });
   }, [editor, text]);
 
+  // A session's write access can drop and return while it reconnects; the editor keeps its caret.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the session's write access to the editor instance
+  useEffect(() => {
+    editor?.setEditable(editable, false);
+  }, [editor, editable]);
+
   const { environmentId, threadId } = threadRef;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves typing at once when the window is hidden or closed, or the editor goes away, and reads the notes again when the window comes back, as another window may have changed them
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves typing at once when the window is hidden or closed, and reads the notes again when the window comes back, as another window may have changed them
   useEffect(() => {
     const ref = { environmentId, threadId };
     const save = () => notes.flush(ref);
@@ -164,7 +181,6 @@ function NotesEditor({
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", save);
       window.removeEventListener("focus", refresh);
-      save();
     };
   }, [notes, environmentId, threadId]);
 
@@ -174,8 +190,11 @@ function NotesEditor({
         <EditorContent editor={editor} />
       </div>
       {text === "" && editable ? (
-        <p className="pointer-events-none absolute top-2 right-8 left-2.5 text-muted-foreground/70">
-          {gt("Never sent to the agent. Start a line with [ ] for a to-do.")}
+        <p
+          aria-hidden
+          className="pointer-events-none absolute top-2 right-8 left-2.5 text-muted-foreground/70"
+        >
+          {hint}
         </p>
       ) : null}
       <Button

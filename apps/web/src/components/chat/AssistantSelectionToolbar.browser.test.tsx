@@ -40,7 +40,7 @@ it("offers to add a selection from a reply to the thread's notes, beside Cite", 
   await expect
     .element(page.getByRole("button", { name: "Cite selection in composer" }))
     .toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Add selection to notes as to-dos" }));
+  await userEvent.click(page.getByRole("button", { name: "Add to notes as to-dos" }));
 
   expect(onAddToNotes).toHaveBeenCalledOnce();
   expect(onAddToNotes.mock.calls[0]![0].split("\n").filter(Boolean)).toEqual([
@@ -49,7 +49,7 @@ it("offers to add a selection from a reply to the thread's notes, beside Cite", 
   ]);
   expect(document.getSelection()?.isCollapsed ?? true).toBe(true);
   await expect
-    .element(page.getByRole("button", { name: "Add selection to notes as to-dos" }))
+    .element(page.getByRole("button", { name: "Add to notes as to-dos" }))
     .not.toBeInTheDocument();
 });
 
@@ -57,16 +57,12 @@ it("moves Tab from the selection to its first action, then on to the next", asyn
   await using _screen = await render(<Reply onAddToNotes={() => {}} />);
 
   await userEvent.tripleClick(page.getByText("Build a toggle control"));
-  await expect
-    .element(page.getByRole("button", { name: "Add selection to notes as to-dos" }))
-    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Add to notes as to-dos" })).toBeVisible();
   await userEvent.keyboard("{Tab}");
   await expect
     .element(page.getByRole("button", { name: "Cite selection in composer" }))
     .toHaveFocus();
   await userEvent.keyboard("{Tab}");
 
-  await expect
-    .element(page.getByRole("button", { name: "Add selection to notes as to-dos" }))
-    .toHaveFocus();
+  await expect.element(page.getByRole("button", { name: "Add to notes as to-dos" })).toHaveFocus();
 });

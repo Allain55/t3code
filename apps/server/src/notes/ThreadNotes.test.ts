@@ -16,6 +16,25 @@ const layer = ThreadNotes.layer.pipe(
   Layer.provideMerge(NodeServices.layer),
 );
 
+// A dev server's state sits in `<base dir>/dev` instead of `userdata`.
+const devLayer = ThreadNotes.layer.pipe(
+  Layer.provideMerge(
+    Layer.effect(
+      ServerConfig.ServerConfig,
+      Effect.gen(function* () {
+        const config = yield* ServerConfig.ServerConfig;
+        const path = yield* Path.Path;
+        return { ...config, stateDir: path.join(config.baseDir, "dev") };
+      }),
+    ).pipe(
+      Layer.provide(
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3code-thread-notes-dev-test-" }),
+      ),
+    ),
+  ),
+  Layer.provideMerge(NodeServices.layer),
+);
+
 const threadId = ThreadId.make("55f4edd5-61e7-4e34-92fa-99968ea5c83f");
 
 describe("thread notes", () => {
@@ -129,9 +148,30 @@ describe("thread notes", () => {
       }
       const files = yield* fileSystem.readDirectory(path.join(baseDir, "fork", "thread-notes"));
       expect(files.toSorted()).toEqual(
-        expect.arrayContaining(["%2A.md", expect.stringMatching(/^sha256-[0-9a-f]{64}\.md$/)]),
+        expect.arrayContaining(["%2A.md", expect.stringMatching(/^#sha256-[0-9a-f]{64}\.md$/)]),
       );
-      expect(files.filter((name) => name.startsWith("sha256-"))).toHaveLength(3);
+      expect(files.filter((name) => name.startsWith("#sha256-"))).toHaveLength(3);
+      // An id spelled like a hashed name keeps a file of its own.
+      const lookalike = ThreadId.make(files.find((name) => name.startsWith("#"))!.slice(1, -3));
+      expect(yield* notes.read({ threadId: lookalike })).toEqual({ text: "" });
     }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("keeps a dev server's notes apart from the installed app's", () =>
+    Effect.gen(function* () {
+      const notes = yield* ThreadNotes.ThreadNotes;
+      const { baseDir } = yield* ServerConfig.ServerConfig;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+
+      yield* notes.write({ threadId, text: "dev note" });
+
+      expect(
+        yield* fileSystem.readFileString(
+          path.join(baseDir, "fork", "dev", "thread-notes", `${threadId}.md`),
+        ),
+      ).toBe("dev note");
+      expect(yield* fileSystem.exists(path.join(baseDir, "fork", "thread-notes"))).toBe(false);
+    }).pipe(Effect.provide(devLayer)),
   );
 });

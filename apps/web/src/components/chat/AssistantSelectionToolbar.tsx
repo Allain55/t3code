@@ -203,6 +203,8 @@ export function AssistantSelectionToolbar({
   return createPortal(
     <div
       ref={toolbarRef}
+      role="group"
+      aria-label={gt("Selection actions")}
       className="fixed z-50 flex max-w-[calc(100vw-1rem)] gap-1"
       style={{ left: selection.position.x, top: selection.position.y }}
       onPointerDown={(event) => event.preventDefault()}
@@ -235,7 +237,7 @@ export function AssistantSelectionToolbar({
           type="button"
           size="xs"
           variant="glass"
-          aria-label={gt("Add selection to notes as to-dos")}
+          aria-label={gt("Add to notes as to-dos")}
           className="min-w-0"
           onClick={addToNotes}
         >

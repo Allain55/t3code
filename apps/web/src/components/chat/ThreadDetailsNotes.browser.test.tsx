@@ -8,7 +8,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import { ThreadDetailsNotes } from "./ThreadDetailsNotes";
-import { createThreadNotes } from "./threadNotesStore";
+import { createThreadNotes } from "../../state/threadNotesStore";
 
 const threadRef: ScopedThreadRef = {
   environmentId: EnvironmentId.make("local"),
@@ -16,21 +16,26 @@ const threadRef: ScopedThreadRef = {
 };
 
 function setup(saved: string | Error = "", debounceMs = 0, editable = true) {
+  // `file` is this thread's note; other threads start empty. `writes` logs every thread's saves.
   const server = {
     file: saved,
     writes: [] as string[],
+    writesByThread: [] as Array<[string, string]>,
     failWrites: false,
   };
   const notes = createThreadNotes({
     debounceMs,
-    read: async () =>
-      server.file instanceof Error
-        ? AsyncResult.failure(Cause.fail(server.file))
-        : AsyncResult.success({ text: server.file }),
-    write: async (_ref, text) => {
+    read: async (ref) =>
+      ref.threadId !== threadRef.threadId
+        ? AsyncResult.success({ text: "" })
+        : server.file instanceof Error
+          ? AsyncResult.failure(Cause.fail(server.file))
+          : AsyncResult.success({ text: server.file }),
+    write: async (ref, text) => {
       if (server.failWrites) return AsyncResult.failure(Cause.fail(new Error("disk full")));
       server.writes.push(text);
-      server.file = text;
+      server.writesByThread.push([ref.threadId, text]);
+      if (ref.threadId === threadRef.threadId) server.file = text;
       return AsyncResult.success(undefined);
     },
   });
@@ -159,4 +164,89 @@ it("shows notes read-only to a session that may not change them", async () => {
   await expect.element(page.getByRole("checkbox")).not.toBeChecked();
   expect(page.getByRole("button", { name: "Make the line a to-do" }).query()).toBeNull();
   expect(server.writes).toEqual([]);
+});
+
+it("saves typing at once when the thread changes", async () => {
+  const { server, notes } = setup("", 60_000);
+  const other = { ...threadRef, threadId: ThreadId.make("thread-2") };
+  await using screen = await render(
+    <ThreadDetailsNotes threadRef={threadRef} notes={notes} editable />,
+  );
+  await userEvent.click(editor());
+  await userEvent.keyboard("first thread");
+
+  await screen.rerender(<ThreadDetailsNotes threadRef={other} notes={notes} editable />);
+
+  await expect.poll(() => server.writesByThread).toEqual([["thread-1", "first thread"]]);
+});
+
+it("saves typing at once when the window is hidden", async () => {
+  const { server, ui } = setup("", 60_000);
+  await using _screen = await render(ui);
+  await userEvent.click(editor());
+  await userEvent.keyboard("tabbing away");
+  // An own property shadows Document.prototype's getter until it is deleted.
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+  try {
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await expect.poll(() => lastWrite(server)).toBe("tabbing away");
+  } finally {
+    delete (document as { visibilityState?: unknown }).visibilityState;
+  }
+});
+
+it("saves typing at once when the editor loses focus", async () => {
+  const { server, ui } = setup("", 60_000);
+  await using _screen = await render(ui);
+  await userEvent.click(editor());
+  await userEvent.keyboard("clicked elsewhere");
+
+  editor().element().blur();
+
+  await expect.poll(() => lastWrite(server)).toBe("clicked elsewhere");
+});
+
+it("reads the notes again when the window regains focus", async () => {
+  const { server, ui } = setup("from this window");
+  await using _screen = await render(ui);
+  await expect.element(editor().getByText("from this window")).toBeVisible();
+  server.file = "changed in another window";
+
+  window.dispatchEvent(new FocusEvent("focus"));
+
+  await expect.element(editor().getByText("changed in another window")).toBeVisible();
+});
+
+it("saves again on Retry after a failed save", async () => {
+  const { server, ui } = setup("", 60_000);
+  server.failWrites = true;
+  await using _screen = await render(ui);
+  await userEvent.click(editor());
+  await userEvent.keyboard("try again");
+  editor().element().blur();
+  await expect.element(page.getByText("Not saved: disk full")).toBeVisible();
+  server.failWrites = false;
+
+  await userEvent.click(page.getByRole("button", { name: "Retry" }));
+
+  await expect.poll(() => lastWrite(server)).toBe("try again");
+  await expect.element(page.getByText("Not saved: disk full")).not.toBeInTheDocument();
+});
+
+it("keeps the same editor when write access goes and comes back", async () => {
+  const { notes } = setup("steady");
+  await using screen = await render(
+    <ThreadDetailsNotes threadRef={threadRef} notes={notes} editable />,
+  );
+  const shown = editor().element();
+
+  await screen.rerender(
+    <ThreadDetailsNotes threadRef={threadRef} notes={notes} editable={false} />,
+  );
+  await expect.element(editor()).toHaveAttribute("contenteditable", "false");
+  await screen.rerender(<ThreadDetailsNotes threadRef={threadRef} notes={notes} editable />);
+
+  await expect.element(editor()).toHaveAttribute("contenteditable", "true");
+  expect(editor().element()).toBe(shown);
 });

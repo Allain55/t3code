@@ -13301,7 +13301,7 @@
   "12af6bb71fe912b1": "{count, plural, one {{count} czat boczny pracuje} few {{count} czaty boczne pracują} many {{count} czatów bocznych pracuje} other {{count} czatu bocznego pracuje}}",
   "a95e53ca5d1393b4": "Zaznaczenie nie zostało skopiowane",
   "2efb0ec2965c7ccf": "Zaznaczenia trwającego dłużej niż 5 sekund nie można skopiować automatycznie. Naciśnij {shortcut}, aby je skopiować.",
-  "2621f4d9715128bf": "Dodaj zaznaczenie do notatek jako zadania",
+  "c64ce0c7042bbb35": "Dodaj do notatek jako zadania",
   "c22af437384d040b": "Dodaj do notatek",
   "aec2b493d2b01445": "Notatki",
   "36a002730e017c54": "Nie zapisano: {error}",
@@ -13313,5 +13313,7 @@
   "4fb8f0ae87d2f2bf": "Nie udało się dodać do notatek",
   "709b8850f31c584a": "Dodano do notatek",
   "5bd69e4112b56ebf": "{count, plural, =1 {Zadanie jest} few {{count} zadania są} many {{count} zadań jest} other {{count} zadania są}} na końcu notatek wątku.",
-  "1e08d3c395347846": "Notatki"
+  "1e08d3c395347846": "Notatki",
+  "a3f488b311b42bbf": "Działania na zaznaczeniu",
+  "bfa96b97a86fd611": "Notatki mieszczą do {limit} znaków, a te zadania by ten limit przekroczyły."
 }

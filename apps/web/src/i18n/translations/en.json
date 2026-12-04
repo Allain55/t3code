@@ -13301,7 +13301,7 @@
   "12af6bb71fe912b1": "{count, plural, one {{count} side chat working} other {{count} side chats working}}",
   "a95e53ca5d1393b4": "Selection not copied",
   "2efb0ec2965c7ccf": "A selection that takes over 5 seconds can't be copied automatically. Press {shortcut} to copy it.",
-  "2621f4d9715128bf": "Add selection to notes as to-dos",
+  "c64ce0c7042bbb35": "Add to notes as to-dos",
   "c22af437384d040b": "Add to notes",
   "aec2b493d2b01445": "Notes",
   "36a002730e017c54": "Not saved: {error}",
@@ -13313,5 +13313,7 @@
   "4fb8f0ae87d2f2bf": "Could not add to notes",
   "709b8850f31c584a": "Added to notes",
   "5bd69e4112b56ebf": "{count, plural, =1 {The to-do is} other {The {count} to-dos are}} at the end of the thread's notes.",
-  "1e08d3c395347846": "Notes"
+  "1e08d3c395347846": "Notes",
+  "a3f488b311b42bbf": "Selection actions",
+  "bfa96b97a86fd611": "The notes hold up to {limit} characters, and these to-dos would go past that."
 }

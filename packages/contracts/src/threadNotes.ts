@@ -5,7 +5,7 @@ import { ThreadId } from "./baseSchemas.ts";
 // A thread's private notes, kept by the server that owns the thread and never sent to an agent.
 
 /** Notes are short jottings; the cap keeps one save message small. */
-const THREAD_NOTE_MAX_LENGTH = 100_000;
+export const THREAD_NOTE_MAX_LENGTH = 100_000;
 
 // Thread ids are short; the cap bounds the note's file name.
 const NoteThreadId = ThreadId.check(Schema.isMaxLength(200));

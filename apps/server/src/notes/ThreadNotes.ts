@@ -17,7 +17,8 @@ import * as ServerConfig from "../config.ts";
 
 /**
  * This fork's private thread notes: one Markdown file per thread under `<base dir>/fork`, outside
- * the app's own data, so the database stays the release's and the files open in any editor.
+ * the app's own data, so the database stays the release's and the files open in any editor. A dev
+ * server keeps its own folder beside its own state, as its database holds the same thread ids.
  */
 export class ThreadNotes extends Context.Service<
   ThreadNotes,
@@ -51,21 +52,26 @@ const codeUnits = (threadId: string) =>
   );
 
 const make = Effect.gen(function* () {
-  const { baseDir } = yield* ServerConfig.ServerConfig;
+  const { baseDir, stateDir } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const digest = yield* Effect.service(Digest.Digest).pipe(Effect.provide(Digest.layerWebCrypto));
-  const directory = path.join(baseDir, "fork", "thread-notes");
+  const stateName = path.basename(stateDir);
+  const directory =
+    stateName === "userdata"
+      ? path.join(baseDir, "fork", "thread-notes")
+      : path.join(baseDir, "fork", stateName, "thread-notes");
 
-  // An id without a file name of its own is hashed.
+  // An id without a file name of its own is hashed; "#" never appears in an encoded id.
   const notePath = Effect.fn("ThreadNotes.notePath")(function* (threadId: string) {
     const encoded = encodedFileName(threadId);
     if (encoded !== null) return path.join(directory, `${encoded}.md`);
     const hash = yield* digest.digest(Digest.sha256, codeUnits(threadId)).pipe(Effect.orDie);
-    return path.join(directory, `sha256-${Hex.encode(hash)}.md`);
+    return path.join(directory, `#sha256-${Hex.encode(hash)}.md`);
   });
 
   const read = Effect.fn("ThreadNotes.read")(function* ({ threadId }: ThreadNoteReadInput) {
+    yield* Effect.annotateCurrentSpan("threadId", threadId);
     const file = yield* notePath(threadId);
     const text = yield* fileSystem.readFileString(file).pipe(
       Effect.catchIf(
@@ -81,6 +87,7 @@ const make = Effect.gen(function* () {
     threadId,
     text,
   }: ThreadNoteWriteInput) {
+    yield* Effect.annotateCurrentSpan("threadId", threadId);
     const file = yield* notePath(threadId);
     yield* (
       text.trim() === ""

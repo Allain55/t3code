@@ -129,6 +129,16 @@ describe("thread notes", () => {
     expect(server.writes).toEqual([["thread-1", "idea, typed\n- [ ] step"]]);
   });
 
+  it("adds nothing that would make the notes too long to save", async () => {
+    const long = "x".repeat(99_990);
+    const server = fakeServer({ "thread-1": long });
+    const notes = createThreadNotes({ debounceMs: 400, ...server });
+
+    expect(await notes.appendTodos(thread, "a step that does not fit")).toEqual({ tooLong: true });
+    expect(notes.getNote(thread).text).toBe(long);
+    expect(server.writes).toEqual([]);
+  });
+
   it("reports to-dos it could not save", async () => {
     const server = fakeServer({ "thread-1": "idea" });
     server.failWrites = true;

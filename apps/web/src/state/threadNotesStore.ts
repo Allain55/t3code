@@ -4,10 +4,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { ScopedThreadRef, ThreadNoteReadResult } from "@t3tools/contracts";
+import {
+  THREAD_NOTE_MAX_LENGTH,
+  type ScopedThreadRef,
+  type ThreadNoteReadResult,
+} from "@t3tools/contracts";
 
-import { FileSaveCoordinator } from "../files/fileSaveCoordinator";
-import { appendNoteTodos } from "./threadNotesText";
+import { FileSaveCoordinator } from "../components/files/fileSaveCoordinator";
+import { appendNoteTodos } from "../lib/threadNotesText";
 
 export interface ThreadNoteState {
   /** Null until the first read lands. */
@@ -126,18 +130,22 @@ export function createThreadNotes(deps: ThreadNotesDeps) {
 
   /**
    * Adds each line of `selected` as an open to-do to the newest notes and saves them at once.
-   * Settles once the write with the to-dos lands or fails.
+   * Settles once the write with the to-dos lands or fails. Adds nothing that would make the notes
+   * too long to save.
    */
   const appendTodos = async (
     ref: ScopedThreadRef,
     selected: string,
-  ): Promise<{ readonly added: number } | { readonly error: string | null }> => {
+  ): Promise<
+    { readonly added: number } | { readonly error: string | null } | { readonly tooLong: true }
+  > => {
     // Another window may have saved since these notes were read.
     await load(ref, { refresh: true });
     const { text, loadError } = getNote(ref);
     if (text === null) return { error: loadError };
     const next = appendNoteTodos(text, selected);
     if (next.added === 0) return { added: 0 };
+    if (next.text.length > THREAD_NOTE_MAX_LENGTH) return { tooLong: true };
     const key = scopedThreadKey(ref);
     change(ref, next.text);
     const saved = new Promise<string | null>((settle) => {

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { THREAD_NOTE_MAX_LENGTH, type ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
@@ -16,12 +16,20 @@ const NOT_WRITABLE = Atom.make(false).pipe(Atom.withLabel("thread-notes:not-writ
 /** Adds each line of a reply selection as a to-do to the thread's notes, and says how it went. */
 async function addSelectionToThreadNotes(threadRef: ScopedThreadRef, selected: string) {
   const result = await threadNotes.appendTodos(threadRef, selected);
-  if ("error" in result) {
+  if ("error" in result || "tooLong" in result) {
+    const description =
+      "tooLong" in result
+        ? m(
+            msg("The notes hold up to {limit} characters, and these to-dos would go past that.", {
+              limit: THREAD_NOTE_MAX_LENGTH.toLocaleString(),
+            }),
+          )
+        : result.error;
     toastManager.add(
       stackedThreadToast({
         type: "error",
         title: m(msg("Could not add to notes")),
-        ...(result.error === null ? {} : { description: result.error }),
+        ...(description === null ? {} : { description }),
       }),
     );
     return;

@@ -1,7 +1,7 @@
 import { WS_METHODS } from "@t3tools/contracts";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 
-import { createThreadNotes } from "../components/chat/threadNotesStore";
+import { createThreadNotes } from "./threadNotesStore";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 

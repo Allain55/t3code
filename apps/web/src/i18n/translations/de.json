@@ -13293,7 +13293,7 @@
   "12af6bb71fe912b1": "{count, plural, one {{count} Nebenchat arbeitet} other {{count} Nebenchats arbeiten}}",
   "a95e53ca5d1393b4": "Auswahl nicht kopiert",
   "2efb0ec2965c7ccf": "Eine Auswahl, die länger als 5 Sekunden dauert, kann nicht automatisch kopiert werden. Drücke {shortcut}, um sie zu kopieren.",
-  "2621f4d9715128bf": "Auswahl als Aufgaben zu den Notizen hinzufügen",
+  "c64ce0c7042bbb35": "Zu Notizen hinzufügen, als Aufgaben",
   "c22af437384d040b": "Zu Notizen hinzufügen",
   "aec2b493d2b01445": "Notizen",
   "36a002730e017c54": "Nicht gespeichert: {error}",
@@ -13305,5 +13305,7 @@
   "4fb8f0ae87d2f2bf": "Konnte nicht zu den Notizen hinzugefügt werden",
   "709b8850f31c584a": "Zu Notizen hinzugefügt",
   "5bd69e4112b56ebf": "{count, plural, =1 {Die Aufgabe steht} other {Die {count} Aufgaben stehen}} am Ende der Notizen des Threads.",
-  "1e08d3c395347846": "Notizen"
+  "1e08d3c395347846": "Notizen",
+  "a3f488b311b42bbf": "Aktionen für die Auswahl",
+  "bfa96b97a86fd611": "Die Notizen fassen bis zu {limit} Zeichen, und diese Aufgaben würden darüber hinausgehen."
 }
