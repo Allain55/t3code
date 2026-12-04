@@ -13314,5 +13314,5 @@
   "5bd69e4112b56ebf": "{count, plural, =1 {Uppgiften ligger} other {De {count} uppgifterna ligger}} sist i trådens anteckningar.",
   "1e08d3c395347846": "Anteckningar",
   "a3f488b311b42bbf": "Åtgärder för markeringen",
-  "bfa96b97a86fd611": "Anteckningarna rymmer högst {limit} tecken, och de här uppgifterna skulle gå över det."
+  "03f9b25257675dbc": "Anteckningarna rymmer högst {limit, number} tecken, och de här uppgifterna skulle gå över det."
 }

@@ -13315,5 +13315,5 @@
   "5bd69e4112b56ebf": "{count, plural, =1 {Zadanie jest} few {{count} zadania są} many {{count} zadań jest} other {{count} zadania są}} na końcu notatek wątku.",
   "1e08d3c395347846": "Notatki",
   "a3f488b311b42bbf": "Działania na zaznaczeniu",
-  "bfa96b97a86fd611": "Notatki mieszczą do {limit} znaków, a te zadania by ten limit przekroczyły."
+  "03f9b25257675dbc": "Notatki mieszczą do {limit, number} znaków, a te zadania by ten limit przekroczyły."
 }

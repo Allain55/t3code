@@ -13302,5 +13302,5 @@
   "5bd69e4112b56ebf": "{count, plural, =1 {La tarea está} other {Las {count} tareas están}} al final de las notas del hilo.",
   "1e08d3c395347846": "Notas",
   "a3f488b311b42bbf": "Acciones de la selección",
-  "bfa96b97a86fd611": "Las notas admiten hasta {limit} caracteres y estas tareas superarían ese límite."
+  "03f9b25257675dbc": "Las notas admiten hasta {limit, number} caracteres y estas tareas superarían ese límite."
 }

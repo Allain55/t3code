@@ -250,3 +250,22 @@ it("keeps the same editor when write access goes and comes back", async () => {
   await expect.element(editor()).toHaveAttribute("contenteditable", "true");
   expect(editor().element()).toBe(shown);
 });
+
+it("reads out the hint only for empty notes that can be typed in", async () => {
+  const hint = "Never sent to the agent. Start a line with [ ] for a to-do.";
+  const { notes } = setup("");
+  await using screen = await render(
+    <ThreadDetailsNotes threadRef={threadRef} notes={notes} editable />,
+  );
+  await expect.element(editor()).toHaveAttribute("aria-placeholder", hint);
+
+  await screen.rerender(
+    <ThreadDetailsNotes threadRef={threadRef} notes={notes} editable={false} />,
+  );
+  await expect.element(editor()).not.toHaveAttribute("aria-placeholder");
+  await screen.rerender(<ThreadDetailsNotes threadRef={threadRef} notes={notes} editable />);
+  await userEvent.click(editor());
+  await userEvent.keyboard("x");
+
+  await expect.element(editor()).not.toHaveAttribute("aria-placeholder");
+});

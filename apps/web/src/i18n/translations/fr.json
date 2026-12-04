@@ -13307,5 +13307,5 @@
   "5bd69e4112b56ebf": "{count, plural, =1 {La tâche se trouve} other {Les {count} tâches se trouvent}} à la fin des notes du fil.",
   "1e08d3c395347846": "Notes",
   "a3f488b311b42bbf": "Actions sur la sélection",
-  "bfa96b97a86fd611": "Les notes contiennent au plus {limit} caractères, et ces tâches dépasseraient cette limite."
+  "03f9b25257675dbc": "Les notes contiennent au plus {limit, number} caractères, et ces tâches dépasseraient cette limite."
 }

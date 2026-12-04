@@ -13307,5 +13307,5 @@
   "5bd69e4112b56ebf": "{count, plural, =1 {Die Aufgabe steht} other {Die {count} Aufgaben stehen}} am Ende der Notizen des Threads.",
   "1e08d3c395347846": "Notizen",
   "a3f488b311b42bbf": "Aktionen für die Auswahl",
-  "bfa96b97a86fd611": "Die Notizen fassen bis zu {limit} Zeichen, und diese Aufgaben würden darüber hinausgehen."
+  "03f9b25257675dbc": "Die Notizen fassen bis zu {limit, number} Zeichen, und diese Aufgaben würden darüber hinausgehen."
 }

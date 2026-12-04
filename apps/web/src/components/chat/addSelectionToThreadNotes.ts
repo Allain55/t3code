@@ -20,9 +20,10 @@ async function addSelectionToThreadNotes(threadRef: ScopedThreadRef, selected: s
     const description =
       "tooLong" in result
         ? m(
-            msg("The notes hold up to {limit} characters, and these to-dos would go past that.", {
-              limit: THREAD_NOTE_MAX_LENGTH.toLocaleString(),
-            }),
+            msg(
+              "The notes hold up to {limit, number} characters, and these to-dos would go past that.",
+              { limit: THREAD_NOTE_MAX_LENGTH },
+            ),
           )
         : result.error;
     toastManager.add(

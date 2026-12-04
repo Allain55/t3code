@@ -137,7 +137,6 @@ function NotesEditor({
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": gt("Notes"),
-        "aria-placeholder": hint,
         class: "thread-notes-editor min-h-14 py-2 pr-8 pl-2.5 outline-none",
       },
     },
@@ -167,8 +166,17 @@ function NotesEditor({
     editor?.setEditable(editable, false);
   }, [editor, editable]);
 
+  // The hint is read out only where it is shown: empty notes that can be typed in.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the visible hint onto the editor element ProseMirror owns
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const element = editor.view.dom;
+    if (text === "" && editable) element.setAttribute("aria-placeholder", hint);
+    else element.removeAttribute("aria-placeholder");
+  }, [editor, text, editable, hint]);
+
   const { environmentId, threadId } = threadRef;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves typing at once when the window is hidden or closed, and reads the notes again when the window comes back, as another window may have changed them
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves typing at once when the window is hidden or closed or the editor goes away, and reads the notes again when the window comes back, as another window may have changed them
   useEffect(() => {
     const ref = { environmentId, threadId };
     const save = () => notes.flush(ref);
@@ -181,6 +189,8 @@ function NotesEditor({
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", save);
       window.removeEventListener("focus", refresh);
+      // Saves at once on a thread switch too; not every browser fires blur on a removed editor.
+      save();
     };
   }, [notes, environmentId, threadId]);
 

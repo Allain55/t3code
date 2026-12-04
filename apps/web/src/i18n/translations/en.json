@@ -13315,5 +13315,5 @@
   "5bd69e4112b56ebf": "{count, plural, =1 {The to-do is} other {The {count} to-dos are}} at the end of the thread's notes.",
   "1e08d3c395347846": "Notes",
   "a3f488b311b42bbf": "Selection actions",
-  "bfa96b97a86fd611": "The notes hold up to {limit} characters, and these to-dos would go past that."
+  "03f9b25257675dbc": "The notes hold up to {limit, number} characters, and these to-dos would go past that."
 }
