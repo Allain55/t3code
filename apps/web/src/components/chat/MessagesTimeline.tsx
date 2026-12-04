@@ -92,6 +92,7 @@ import {
   rememberTimelinePosition,
 } from "./timelineScrollAnchoring";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
+import { useAddSelectionToThreadNotes } from "./addSelectionToThreadNotes";
 import { useCopyOnSelect } from "./copyOnSelect";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import type { ShortcutMatchContext } from "~/keybindings";
@@ -547,6 +548,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   }
   const citationThreadRef = parseScopedThreadKey(routeThreadKey);
   const openPullRequest = useOpenPrLink(citationThreadRef ?? undefined);
+  const addToNotes = useAddSelectionToThreadNotes(citationThreadRef);
   const [minimapStripMap] = useState(() => new Map<string, HTMLSpanElement>());
   const normalizedFindQuery = findQuery.trim();
   const findActive = findExpanded;
@@ -1742,6 +1744,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   ? { onAskInSideChat: onAskAssistantTextInSideChat }
                   : {})}
                 {...(readFromHere ? { readFromHere } : {})}
+                onAddToNotes={addToNotes}
               />
             ) : null}
             <LegendList<MessagesTimelineRow>

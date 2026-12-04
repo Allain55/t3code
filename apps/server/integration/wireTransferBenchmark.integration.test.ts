@@ -152,6 +152,7 @@ import * as PreviewManager from "../src/preview/Manager.ts";
 import * as PortScanner from "../src/preview/PortScanner.ts";
 import * as ServerBrowser from "../src/preview/ServerBrowser.ts";
 import * as ExternalLauncher from "../src/process/externalLauncher.ts";
+import * as ThreadNotes from "../src/notes/ThreadNotes.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
 import * as AgentSessionImporter from "../src/project/AgentSessionImporter.ts";
 import * as AgentSessionScanner from "../src/project/AgentSessionScanner.ts";
@@ -1467,6 +1468,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           resolveFileManagerRevealKind: () => Effect.succeed("file-explorer" as const),
           resolveSettledFileManagerRevealKind: () => Effect.succeed("file-explorer" as const),
         }),
+        Layer.mock(ThreadNotes.ThreadNotes)({}),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () =>
             Deferred.await(lateRemoteTargetsGate).pipe(
