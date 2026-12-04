@@ -13292,5 +13292,20 @@
   "ab432c8d86c2c95c": "{count, plural, =1 {Nebenchat} other {{count} Nebenchats}}",
   "12af6bb71fe912b1": "{count, plural, one {{count} Nebenchat arbeitet} other {{count} Nebenchats arbeiten}}",
   "a95e53ca5d1393b4": "Auswahl nicht kopiert",
-  "2efb0ec2965c7ccf": "Eine Auswahl, die länger als 5 Sekunden dauert, kann nicht automatisch kopiert werden. Drücke {shortcut}, um sie zu kopieren."
+  "2efb0ec2965c7ccf": "Eine Auswahl, die länger als 5 Sekunden dauert, kann nicht automatisch kopiert werden. Drücke {shortcut}, um sie zu kopieren.",
+  "c64ce0c7042bbb35": "Zu Notizen hinzufügen, als Aufgaben",
+  "c22af437384d040b": "Zu Notizen hinzufügen",
+  "aec2b493d2b01445": "Notizen",
+  "36a002730e017c54": "Nicht gespeichert: {error}",
+  "b996c5cc2f6c0eca": "Erledigt: {task}",
+  "8d54e579e59ec811": "Aufgabe: {task}",
+  "a75b18c2ae6173e4": "Wird nie an den Agenten gesendet. Beginne eine Zeile mit [ ] für eine Aufgabe.",
+  "0d1932a1b656dd3d": "Aufgabe in normalen Text umwandeln",
+  "6c5fa77c4b8b1a1e": "Zeile in eine Aufgabe umwandeln",
+  "4fb8f0ae87d2f2bf": "Konnte nicht zu den Notizen hinzugefügt werden",
+  "709b8850f31c584a": "Zu Notizen hinzugefügt",
+  "5bd69e4112b56ebf": "{count, plural, =1 {Die Aufgabe steht} other {Die {count} Aufgaben stehen}} am Ende der Notizen des Threads.",
+  "1e08d3c395347846": "Notizen",
+  "a3f488b311b42bbf": "Aktionen für die Auswahl",
+  "03f9b25257675dbc": "Die Notizen fassen bis zu {limit, number} Zeichen, und diese Aufgaben würden darüber hinausgehen."
 }

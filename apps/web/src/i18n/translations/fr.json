@@ -13292,5 +13292,20 @@
   "ab432c8d86c2c95c": "{count, plural, =1 {Discussion annexe} other {{count} discussions annexes}}",
   "12af6bb71fe912b1": "{count, plural, one {{count} discussion annexe en cours} other {{count} discussions annexes en cours}}",
   "a95e53ca5d1393b4": "Sélection non copiée",
-  "2efb0ec2965c7ccf": "Une sélection qui prend plus de 5 secondes ne peut pas être copiée automatiquement. Appuyez sur {shortcut} pour la copier."
+  "2efb0ec2965c7ccf": "Une sélection qui prend plus de 5 secondes ne peut pas être copiée automatiquement. Appuyez sur {shortcut} pour la copier.",
+  "c64ce0c7042bbb35": "Ajouter aux notes comme tâches",
+  "c22af437384d040b": "Ajouter aux notes",
+  "aec2b493d2b01445": "Notes",
+  "36a002730e017c54": "Non enregistré : {error}",
+  "b996c5cc2f6c0eca": "Terminé : {task}",
+  "8d54e579e59ec811": "À faire : {task}",
+  "a75b18c2ae6173e4": "Jamais envoyé à l'agent. Commencez une ligne par [ ] pour créer une tâche.",
+  "0d1932a1b656dd3d": "Transformer la tâche en texte simple",
+  "6c5fa77c4b8b1a1e": "Transformer la ligne en tâche",
+  "4fb8f0ae87d2f2bf": "Impossible d'ajouter aux notes",
+  "709b8850f31c584a": "Ajouté aux notes",
+  "5bd69e4112b56ebf": "{count, plural, =1 {La tâche se trouve} other {Les {count} tâches se trouvent}} à la fin des notes du fil.",
+  "1e08d3c395347846": "Notes",
+  "a3f488b311b42bbf": "Actions sur la sélection",
+  "03f9b25257675dbc": "Les notes contiennent au plus {limit, number} caractères, et ces tâches dépasseraient cette limite."
 }

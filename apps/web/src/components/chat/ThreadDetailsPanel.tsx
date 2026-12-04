@@ -31,6 +31,9 @@ import {
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadDetailsNotes } from "./ThreadDetailsNotes";
+import { threadNotes, threadNotesWritableAtom } from "../../state/threadNotes";
+import { useAtomValue } from "@effect/atom-react";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
@@ -111,6 +114,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const serverConfig = useServerConfigs().get(props.environmentId);
+  const canWriteNotes = useAtomValue(threadNotesWritableAtom(props.environmentId));
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(
@@ -287,6 +291,17 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               showActions={visible.gitActions}
             />
           ) : null,
+          // Only a server with this fork's notes keeps them.
+          notes:
+            props.isServerThread &&
+            visible.notes &&
+            serverConfig?.environment.capabilities.threadNotes === true ? (
+              <ThreadDetailsNotes
+                threadRef={activeThreadRef}
+                notes={threadNotes}
+                editable={canWriteNotes}
+              />
+            ) : null,
           servers:
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />

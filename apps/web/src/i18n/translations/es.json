@@ -13287,5 +13287,20 @@
   "ab432c8d86c2c95c": "{count, plural, =1 {Chat lateral} other {{count} chats laterales}}",
   "12af6bb71fe912b1": "{count, plural, one {{count} chat lateral trabajando} other {{count} chats laterales trabajando}}",
   "a95e53ca5d1393b4": "Selección no copiada",
-  "2efb0ec2965c7ccf": "Una selección que tarda más de 5 segundos no se puede copiar automáticamente. Pulsa {shortcut} para copiarla."
+  "2efb0ec2965c7ccf": "Una selección que tarda más de 5 segundos no se puede copiar automáticamente. Pulsa {shortcut} para copiarla.",
+  "c64ce0c7042bbb35": "Añadir a notas como tareas",
+  "c22af437384d040b": "Añadir a notas",
+  "aec2b493d2b01445": "Notas",
+  "36a002730e017c54": "No guardado: {error}",
+  "b996c5cc2f6c0eca": "Hecha: {task}",
+  "8d54e579e59ec811": "Tarea: {task}",
+  "a75b18c2ae6173e4": "Nunca se envía al agente. Empieza una línea con [ ] para crear una tarea.",
+  "0d1932a1b656dd3d": "Convertir la tarea en texto normal",
+  "6c5fa77c4b8b1a1e": "Convertir la línea en tarea",
+  "4fb8f0ae87d2f2bf": "No se pudo añadir a las notas",
+  "709b8850f31c584a": "Añadido a las notas",
+  "5bd69e4112b56ebf": "{count, plural, =1 {La tarea está} other {Las {count} tareas están}} al final de las notas del hilo.",
+  "1e08d3c395347846": "Notas",
+  "a3f488b311b42bbf": "Acciones de la selección",
+  "03f9b25257675dbc": "Las notas admiten hasta {limit, number} caracteres y estas tareas superarían ese límite."
 }
