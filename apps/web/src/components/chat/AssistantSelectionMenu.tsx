@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
+import { MessagesSquareIcon, NotebookPenIcon, QuoteIcon, Volume2Icon } from "lucide-react";
 import { Button } from "../ui/button";
 import { use, type ComponentPropsWithRef, type MouseEventHandler, type Ref } from "react";
 import { HiddenThreadContext } from "./backgroundThread";
@@ -14,6 +14,7 @@ export function AssistantSelectionMenu({
   onCite,
   onAskInSideChat,
   onRead,
+  onAddToNotes,
   dismiss,
 }: Pick<ComponentPropsWithRef<"div">, "ref" | "className" | "onBlur" | "onKeyUp"> & {
   citeButtonRef?: Ref<HTMLButtonElement>;
@@ -21,6 +22,8 @@ export function AssistantSelectionMenu({
   onCite: MouseEventHandler<HTMLButtonElement> | undefined;
   onAskInSideChat: (() => void) | undefined;
   onRead?: (() => void) | undefined;
+  /** Fork: adds the selection to the thread's notes as to-dos. */
+  onAddToNotes?: (() => void) | undefined;
   dismiss: () => void;
 }) {
   const hiddenThread = use(HiddenThreadContext);
@@ -76,6 +79,18 @@ export function AssistantSelectionMenu({
         <Button type="button" size="sm" variant="ghost" onClick={onRead}>
           <Volume2Icon aria-hidden="true" />
           {gt`Read from here`}
+        </Button>
+      ) : null}
+      {onAddToNotes ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={gt`Add to notes as to-dos`}
+          onClick={onAddToNotes}
+        >
+          <NotebookPenIcon aria-hidden="true" />
+          {gt`Add to notes`}
         </Button>
       ) : null}
     </div>

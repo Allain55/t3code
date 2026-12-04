@@ -43,6 +43,7 @@ export function AssistantSelectionToolbar({
   getShortcutContext,
   onAskInSideChat,
   readFromHere,
+  onAddToNotes,
 }: {
   viewport: HTMLElement | null;
   isWorking: boolean;
@@ -56,6 +57,8 @@ export function AssistantSelectionToolbar({
     readonly canRead: (messageId: MessageId) => boolean;
     readonly read: (messageId: MessageId, node: Node, offset: number) => void;
   };
+  /** This fork's thread notes: each selected line becomes a to-do there. */
+  onAddToNotes?: ((text: string) => void) | undefined;
 }) {
   const [selection, setSelection] = useState<{
     citation: AssistantCitation;
@@ -254,7 +257,12 @@ export function AssistantSelectionToolbar({
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
-  if (!onCite && !onAskInSideChat && !readable) return null;
+  const addToNotes = () => {
+    onAddToNotes?.(selection.citation.text);
+    view.getSelection()?.removeAllRanges();
+    dismiss();
+  };
+  if (!onCite && !onAskInSideChat && !readable && !onAddToNotes) return null;
   return createPortal(
     <AssistantSelectionMenu
       ref={toolbarRef}
@@ -263,6 +271,7 @@ export function AssistantSelectionToolbar({
       onCite={onCite && cite}
       onAskInSideChat={onAskInSideChat && askInSideChat}
       onRead={readable ? read : undefined}
+      onAddToNotes={onAddToNotes && addToNotes}
       dismiss={dismiss}
     />,
     portalContainer ?? document.body,

@@ -1,7 +1,6 @@
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 import { useEffect } from "react";
 
-import { m } from "../../i18n/messages";
 import { EDITABLE_SELECTOR } from "../../lib/editableFocus";
 import { isMacPlatform } from "../../lib/utils";
 import { toastManager } from "../ui/toast";
@@ -71,7 +70,8 @@ export function observeCopyOnSelect(element: HTMLElement, onBlocked: () => void)
   };
 }
 
-function reportBlockedCopy() {
+async function reportBlockedCopy() {
+  const m = await getMessages();
   const shortcut = isMacPlatform(navigator.platform) ? "⌘C" : "Ctrl+C";
   toastManager.add({
     ...stackedThreadToast({
@@ -90,6 +90,6 @@ export function useCopyOnSelect(viewport: HTMLElement | null): void {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document pointer events to copy the timeline selection on release
   useEffect(() => {
     if (!viewport) return;
-    return observeCopyOnSelect(viewport, reportBlockedCopy);
+    return observeCopyOnSelect(viewport, () => void reportBlockedCopy());
   }, [viewport]);
 }

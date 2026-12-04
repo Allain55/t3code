@@ -202,6 +202,12 @@ import {
 import { KeybindingsConfigError } from "./keybindings.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
+  ThreadNoteError,
+  ThreadNoteReadInput,
+  ThreadNoteReadResult,
+  ThreadNoteWriteInput,
+} from "./threadNotes.ts";
+import {
   ProviderMcpSignInCompleteInput,
   ProviderMcpSignInCompleteResult,
   ProviderMcpSignInError,
@@ -558,6 +564,9 @@ export const WS_METHODS = {
 
   shellOpenInEditor: "shell.openInEditor",
   shellOpenUrl: "shell.openUrl",
+
+  threadNotesRead: "threadNotes.read",
+  threadNotesWrite: "threadNotes.write",
 
   filesystemBrowse: "filesystem.browse",
   workspaceListFolders: "workspace.listFolders",
@@ -1928,6 +1937,17 @@ const WsShellOpenUrlRpc = Rpc.make(WS_METHODS.shellOpenUrl, {
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
 });
 
+const WsThreadNotesReadRpc = Rpc.make(WS_METHODS.threadNotesRead, {
+  payload: ThreadNoteReadInput,
+  success: ThreadNoteReadResult,
+  error: Schema.Union([ThreadNoteError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadNotesWriteRpc = Rpc.make(WS_METHODS.threadNotesWrite, {
+  payload: ThreadNoteWriteInput,
+  error: Schema.Union([ThreadNoteError, EnvironmentAuthorizationError]),
+});
+
 const WsFilesystemGetMetadataRpc = Rpc.make(WS_METHODS.filesystemGetMetadata, {
   payload: FilesystemGetMetadataInput,
   success: FilesystemGetMetadataResult,
@@ -2992,6 +3012,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsShellOpenUrlRpc,
+  WsThreadNotesReadRpc,
+  WsThreadNotesWriteRpc,
   WsFilesystemBrowseRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,

@@ -28,6 +28,8 @@
 #8	apps/server/src/orchestration-v2/threadHistoryPaging.ts	...THREAD_HISTORY_BUDGET	a szálak a legutóbbi 8 prompttal nyílnak
 #9	apps/web/src/components/chat/MessagesTimeline.tsx	useCopyOnSelect(	az idővonalon kijelölt szöveg felengedéskor másolódik
 #10	apps/web/src/components/chat/MessagesTimeline.tsx	onAddToNotes={addToNotes}	a kijelölés eszköztára felkínálja az Add to notes-t
+#10	apps/web/src/components/chat/AssistantSelectionToolbar.tsx	onAddToNotes={onAddToNotes && addToNotes}	az eszköztár átadja az Add to notes-t a menünek
+#10	apps/web/src/components/chat/AssistantSelectionMenu.tsx	onClick={onAddToNotes}	a kijelölés menüjében ott az Add to notes gomb
 #10	apps/web/src/components/chat/ThreadDetailsPanel.tsx	ThreadDetailsNotes	a részletek kártyán ott a Notes
 #10	apps/server/src/server.ts	ThreadNotes.layer	a szerver biztosítja a jegyzeteket
 #10	apps/server/src/ws.ts	[WS_METHODS.threadNotesWrite]	a jegyzet RPC-k ki vannak szolgálva
