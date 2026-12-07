@@ -28,6 +28,12 @@ vi.mock("../previewStateStore", () => ({
   cancelPreviewSessionClose: () => {},
 }));
 vi.mock("../browser/previewRuntime", () => ({ rendersServerTabNatively: () => false }));
+// localApi opens links through hostBrowser, whose RPC imports would load the connection catalog
+// around this file's mocks; links play no part here.
+vi.mock("../browser/hostBrowser", () => ({
+  openWebUrl: async () => {},
+  openWebUrlOnHost: async () => false,
+}));
 vi.mock("../state/primaryEnvironment", async () => {
   const { Atom } = await import("effect/reactivity");
   return { primaryEnvironmentIdAtom: Atom.make(null) };
