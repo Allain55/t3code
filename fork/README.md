@@ -28,6 +28,15 @@ legfrissebb a „Latest” jelölésű.
 
 Utána az app maga frissül a fork kiadásaiból.
 
+## Visszaállás az eredeti T3 Code-ra
+
+A fork és az eredeti ugyanazokat az adatokat használja, így bármikor vissza lehet állni. Az upstream
+[kiadásai](https://github.com/pingdotgg/t3code/releases) közül töltsd le ugyanannak a verziónak a
+telepítőjét, és telepítsd a fork helyére (Ubuntun: `sudo apt install ./T3-Code-0.1.16-amd64.deb`; ez a
+Debian szerint frissítés, mert a `0.1.16` nagyobb a `0.1.16~fork.N`-nél). Utána az app újra az
+upstream kiadásait követi. Régebbi verzióra ne állj vissza: az újabb verzió átalakíthatta az
+adatbázist.
+
 ## Verziószám
 
 `0.1.16-fork.2`: az eleje az upstream kiadás, amire a fork épül, a végén a fork buildjének sorszáma
