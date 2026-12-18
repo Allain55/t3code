@@ -635,9 +635,13 @@ export function showContextMenuFallback<T extends string>(
     };
 
     const onContextMenu = (event: MouseEvent) => {
-      if (!canDismissFromPointer || isNodeWithinMenuStack(event.target, menuStack)) {
+      // The desktop app shows this menu too (a thread's, for Customize): a right click inside it
+      // must not bring up the app's native edit menu on top.
+      if (isNodeWithinMenuStack(event.target, menuStack)) {
+        event.preventDefault();
         return;
       }
+      if (!canDismissFromPointer) return;
       event.preventDefault();
       cleanup(null);
     };
@@ -671,7 +675,7 @@ export function showContextMenuFallback<T extends string>(
       menu.className =
         "dropdown-glass fixed z-[10000] min-w-32 max-w-sm overflow-hidden rounded-lg bg-clip-padding text-popover-foreground outline-none";
       menu.style.cssText =
-        "position:fixed;z-index:10000;min-width:8rem;max-width:24rem;overflow:hidden;border-radius:var(--radius-lg);background-clip:padding-box;color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
+        "position:fixed;z-index:10000;min-width:8rem;max-width:24rem;overflow:hidden;border-radius:var(--radius-lg);background-clip:padding-box;color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;-webkit-app-region:no-drag;";
       menu.style.left = `${preferredLeft}px`;
       menu.style.top = `${preferredTop}px`;
       menu.dataset.level = String(level);

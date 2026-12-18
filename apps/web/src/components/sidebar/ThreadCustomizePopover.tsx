@@ -30,9 +30,9 @@ export function ThreadCustomizeHost() {
   useEffect(() => dismissHeldContextMenu, []);
   if (target === null) return null;
   const threadKey = scopedThreadKey(target.threadRef);
-  // Beside the menu item it opened from while that menu is on screen (web, wide view: live while
-  // the pointer rests on the item, held once chosen), otherwise beside the thread's row, so the
-  // row stays in view while it changes.
+  // Beside the menu item it opened from while that menu is on screen (the app's own menu, also in
+  // the desktop app, wide view: live while the pointer rests on the item, held once chosen),
+  // otherwise beside the thread's row, so the row stays in view while it changes.
   const menuItem = () =>
     document.querySelector('[data-context-menu] [data-context-menu-item="customize"]');
   const anchor = {
