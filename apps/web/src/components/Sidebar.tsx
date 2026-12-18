@@ -281,7 +281,7 @@ import { ThreadCustomizeHost } from "./sidebar/ThreadCustomizePopover";
 import {
   closeThreadCustomize,
   openThreadCustomize,
-  previewThreadCustomizeFromNextMenu,
+  showThreadContextMenu,
 } from "./sidebar/threadCustomizeState";
 import {
   composerDraftHasUserContent,
@@ -3421,18 +3421,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
-        // Beside the web menu, Customize opens on hover like a submenu; only where it may change
-        // the thread, so a refused permission check never follows a panel that already opened.
-        if (
-          supportsThreadAppearance &&
-          !isMobile &&
-          !window.desktopBridge &&
-          canOperateThreads([thread])
-        ) {
-          previewThreadCustomizeFromNextMenu(threadRef, position);
-        }
+        // Beside the app's own menu, Customize opens on hover like a submenu, also in the desktop
+        // app (showThreadContextMenu); only where it may change the thread, so a refused
+        // permission check never follows a panel that already opened.
+        const hoverCustomize =
+          supportsThreadAppearance && !isMobile && canOperateThreads([thread])
+            ? { threadRef, point: position }
+            : null;
         const clicked = await settlePromise(() =>
-          api.contextMenu.show(
+          showThreadContextMenu(
+            api,
             buildSidebarThreadMenuItems(
               {
                 canOperate: readEnvironmentScope(
@@ -3481,6 +3479,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
             position,
             source,
+            hoverCustomize,
             { minWidth: 176 },
           ),
         );

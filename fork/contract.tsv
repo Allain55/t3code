@@ -17,14 +17,15 @@
 #3	apps/web/src/contextMenuFallback.ts	keepsMenuOpen	a webes menü nyitva marad a panelnek
 #4	packages/client-runtime/src/state/threadShell.ts	workingSideChats: working	a dolgozó side chatek felkerülnek a szülő szálra
 #4	packages/client-runtime/src/state/models.ts	threadOwnRunFailed(thread)	a side chatek miatt a szál csatlakozott és dolgozó marad
-#4	packages/client-runtime/src/state/threadListV2.ts	showsWorkingSideChats(thread)	a mappa pöttye követi a side chateket
+#4	packages/client-runtime/src/state/threadListLayout.ts	showsWorkingSideChats(thread)	a mappa pöttye követi a side chateket
+#4	apps/web/src/components/sidebar/SidebarThreadGroup.tsx	status === "ready" && showsWorkingSideChats(row)	az összecsukott csoport fejléce is mutatja a side chatet
 #4	apps/web/src/components/sidebar/SidebarThreadRow.tsx	showsWorkingSideChats(thread)	a sor mutatja a side chateket
 #5	apps/web/src/appInit.tsx	startHostBrowserLinks	az app-ablak linkjei az alapértelmezett böngészőbe mennek
 #5	apps/web/src/localApi.ts	openWebUrlOnHost(url)	az openExternal előbb a szervert próbálja
 #5	apps/server/src/ws.ts	[WS_METHODS.shellOpenUrl]	a szerver megnyitja a linkeket
 #6	apps/web/src/components/Sidebar.tsx	sortActiveForNewestLast(partition.activeThreads)	az új szálak alulra kerülnek
 #6	apps/web/src/components/Sidebar.tsx	activeNewestLast: newestLastMoves	a ráhúzás a legújabb-alul tervezőt használja
-#7	apps/web/src/components/Sidebar.tsx	previewThreadCustomizeFromNextMenu(threadRef	a Customize rámutatásra nyílik
+#7	apps/web/src/components/sidebar/threadCustomizeState.ts	previewThreadCustomizeFromNextMenu(hoverCustomize.threadRef	a Customize rámutatásra nyílik
 #8	apps/server/src/orchestration-v2/threadHistoryPaging.ts	...THREAD_HISTORY_BUDGET	a szálak a legutóbbi 8 prompttal nyílnak
 #9	apps/web/src/components/chat/MessagesTimeline.tsx	useCopyOnSelect(	az idővonalon kijelölt szöveg felengedéskor másolódik
 #10	apps/web/src/components/chat/MessagesTimeline.tsx	onAddToNotes={addToNotes}	a kijelölés eszköztára felkínálja az Add to notes-t
@@ -32,3 +33,6 @@
 #10	apps/server/src/server.ts	ThreadNotes.layer	a szerver biztosítja a jegyzeteket
 #10	apps/server/src/ws.ts	[WS_METHODS.threadNotesWrite]	a jegyzet RPC-k ki vannak szolgálva
 #10	packages/contracts/src/environment.ts	threadNotes: Schema.optionalKey(Schema.Boolean)	a szerver jelzi, hogy tud jegyzetet
+#11	apps/web/src/components/Sidebar.tsx	showThreadContextMenu(	a szál menüjét a Customize-képes menü mutatja
+#11	apps/web/src/components/Sidebar.tsx	supportsThreadAppearance && !isMobile && canOperateThreads([thread])	a desktop app sincs kizárva a rámutatásos Customize-ból
+#11	apps/web/src/components/sidebar/threadCustomizeState.ts	return showContextMenuFallback(items, position, source, m, options?.minWidth);	a desktop appban is az app saját menüje jön, így a Customize rámutatásra nyílik

@@ -1,5 +1,11 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ThreadId,
+  type ContextMenuItem,
+  type ContextMenuSource,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -16,6 +22,7 @@ import { ThreadCustomizeHost } from "./ThreadCustomizePopover";
 import {
   openThreadCustomize,
   previewThreadCustomizeFromNextMenu,
+  showThreadContextMenu,
   threadCustomizeTargetAtom,
 } from "./threadCustomizeState";
 
@@ -49,6 +56,28 @@ const menuItems = [
   { id: "customize", label: "Customize…", keepsMenuOpen: true },
   { id: "archive", label: "Archive" },
 ];
+
+/** A platform menu that chooses its last item, as a person picking Archive would. */
+function fakeNativeMenu() {
+  const calls: unknown[][] = [];
+  return {
+    calls,
+    api: {
+      contextMenu: {
+        show: async <T extends string>(
+          items: readonly ContextMenuItem<T>[],
+          position?: { x: number; y: number },
+          source?: ContextMenuSource,
+          options?: { minWidth: number },
+        ): Promise<T | null> => {
+          calls.push([items, position, source, options]);
+          return items.at(-1)?.id ?? null;
+        },
+        close: async () => {},
+      },
+    },
+  };
+}
 
 function setup() {
   state.updateMetadata.mockClear();
@@ -129,6 +158,60 @@ it("shows the panel beside a hovered Customize while the menu keeps focus and it
   expect(isContextMenuOpen()).toBe(true);
   await userEvent.click(menuItem("archive"));
   await expect(chosen).resolves.toBe("archive");
+});
+
+it("shows the app's own menu also where a native one exists, so Customize opens on hover there too", async () => {
+  using _fixture = setup();
+  await page.viewport(1280, 800);
+  await using _screen = await render(host);
+  // The desktop app's menus are native, and a native menu cannot hold the panel.
+  const native = fakeNativeMenu();
+  const chosen = showThreadContextMenu(
+    native.api,
+    menuItems,
+    point,
+    undefined,
+    { threadRef, point },
+    { minWidth: 176 },
+  );
+
+  await vi.waitFor(() => expect(isContextMenuOpen()).toBe(true));
+  await userEvent.hover(menuItem("customize"));
+  await expect.element(panel()).toBeVisible();
+  expect(native.calls).toEqual([]);
+  // As wide as the platform's menu would be.
+  const menu = menuItem("archive").closest<HTMLElement>("[data-context-menu]")!;
+  expect(menu.style.minWidth).toContain("176px");
+  await userEvent.hover(menuItem("archive"));
+  await userEvent.click(menuItem("archive"));
+  await expect(chosen).resolves.toBe("archive");
+});
+
+it("keeps the desktop app's edit menu and window dragging away from the app's own menu", async () => {
+  using _fixture = setup();
+  await using _screen = await render(host);
+  const chosen = showContextMenuFallback(menuItems, point);
+  const rightClick = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  menuItem("archive").dispatchEvent(rightClick);
+  expect(rightClick.defaultPrevented).toBe(true);
+  expect(isContextMenuOpen()).toBe(true);
+  // Over the window's drag region (the sidebar header) the menu still takes the pointer.
+  const menu = menuItem("archive").closest<HTMLElement>("[data-context-menu]")!;
+  expect(menu.style.getPropertyValue("-webkit-app-region")).toBe("no-drag");
+  dismissContextMenu();
+  await expect(chosen).resolves.toBeNull();
+});
+
+it("leaves the menu to the platform where Customize does not open on hover", async () => {
+  using _fixture = setup();
+  const native = fakeNativeMenu();
+  const chosen = await showThreadContextMenu(native.api, menuItems, point, undefined, null, {
+    minWidth: 176,
+  });
+
+  expect(chosen).toBe("archive");
+  expect(native.calls).toEqual([[menuItems, point, undefined, { minWidth: 176 }]]);
+  expect(isContextMenuOpen()).toBe(false);
 });
 
 it("chooses Customize when the pointer moves into its panel, which then stays", async () => {
