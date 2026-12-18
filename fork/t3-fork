@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# A person's side of the fork's releases: the guided backport for what GitHub Actions could not
+# do by itself (a code conflict with a new upstream release), and publishing its result as main,
+# after which Actions builds and releases the installers. Usually run as `t3-fork`, which runs
+# this file as main has it (~/.local/bin/t3-fork). How to use it: fork/README.md.
+#
+#   t3-fork backport start [vX.Y.Z]   put main's fork commits onto the newest (or the given) release
+#   t3-fork backport continue         after resolving a conflict, or fixing a failed final check
+#   t3-fork backport skip             leave out the conflicting commit
+#   t3-fork backport abort            stop; main and the installed app stay as they are
+#   t3-fork backport status           where the backport stands
+#   t3-fork publish                   make the finished backport the fork's main
+#   t3-fork status                    the fork's main, the newest upstream release, the latest fork release
+#   t3-fork contract [DIR]            check that every fork PR is still wired into the code
+set -euo pipefail
+
+ENGINE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO="${T3_FORK_REPO:-$HOME/dev/projects/t3code-fork}"
+STAGING_DIR="${T3_FORK_STAGING:-$HOME/dev/projects/t3code-fork-next}"
+STAGING_BRANCH="t3-fork-next"
+STATE_DIR="${T3_FORK_STATE:-$HOME/.t3-fork}"
+NEXT="$STATE_DIR/next"
+VP="${VP:-$HOME/.local/share/vite-plus/bin/vp}"
+FORK_SLUG="Allain55/t3code"
+
+notify() {
+  notify-send -a "T3 Fork" -i t3code "T3 Fork" "$1" 2>/dev/null || true
+  echo "$1"
+}
+
+# shellcheck source=lib.sh
+. "$ENGINE_DIR/lib.sh"
+
+mkdir -p "$NEXT"
+
+# One backport at a time. A tool started from here (VS Code) must not inherit the lock.
+lock() {
+  exec 7>"$STATE_DIR/next.lock"
+  if ! flock -n 7; then
+    echo "Már fut egy kézi backport vagy feltöltés." >&2
+    exit 1
+  fi
+}
+
+fetch_main() {
+  git -C "$REPO" fetch -q origin main || { echo "A git fetch nem sikerült." >&2; return 1; }
+}
+
+backport_resume() {
+  pick_queue guided || return 1
+  say "Minden commit a helyén. Verziószám és végső ellenőrzés…"
+  staging_finish guided || return 1
+  notify "A backport kész ($(state_get tag)). Feltöltés: t3-fork publish"
+}
+
+usage_backport() {
+  echo "usage: t3-fork backport start [vX.Y.Z] | continue | skip | abort | status" >&2
+  exit 2
+}
+
+cmd_backport() {
+  local sub=${1:-status}
+  [ $# -gt 0 ] && shift
+  case "$sub" in
+    start)
+      lock
+      case "$(state_get status)" in
+        conflict | unverified)
+          echo "Már folyik egy kézi backport (t3-fork backport status); előbb: continue, skip vagy abort." >&2
+          exit 1
+          ;;
+      esac
+      fetch_main
+      local newest tag
+      newest=$(fetch_stable_tags) || { echo "Az upstream kiadásai nem olvashatók." >&2; exit 1; }
+      tag=${1:-$newest}
+      git -C "$REPO" rev-parse -q --verify "$tag^{commit}" >/dev/null || { echo "Nincs ilyen kiadás: $tag" >&2; exit 1; }
+      staging_start "$tag" || { state_set status failed; exit 1; }
+      backport_resume
+      ;;
+    continue)
+      lock
+      case "$(state_get status)" in
+        conflict)
+          staging_node
+          local commit
+          commit=$(state_get current)
+          check_resolved "$commit" || { echo "Javítsd, és futtasd újra: t3-fork backport continue"; exit 1; }
+          state_set status assembling
+          staging_commit "$commit" || { state_set status conflict; exit 1; }
+          backport_resume
+          ;;
+        unverified)
+          staging_node
+          local tag
+          tag=$(state_get tag)
+          if [ -n "$(git -C "$STAGING_DIR" status --porcelain)" ]; then
+            staging_git add -A
+            staging_git commit -q --no-verify -m "fix: adapt the fork to $tag (backport onto $tag)"
+          fi
+          say "Végső ellenőrzés újra…"
+          staging_finish guided || exit 1
+          notify "A backport kész ($tag). Feltöltés: t3-fork publish"
+          ;;
+        *)
+          echo "Nincs megakadt backport." >&2
+          exit 1
+          ;;
+      esac
+      ;;
+    skip)
+      lock
+      [ "$(state_get status)" = conflict ] || { echo "Nincs megakadt backport." >&2; exit 1; }
+      staging_node
+      local current
+      current=$(state_get current)
+      say "Kimarad: $(git -C "$REPO" log -1 --format='%h %s' "$current")"
+      staging_skip "$current" "$(conflicting_code_files | paste -sd, -)"
+      state_set status assembling
+      backport_resume
+      ;;
+    abort)
+      lock
+      if [ -d "$STAGING_DIR" ]; then
+        staging_git cherry-pick --quit >/dev/null 2>&1 || true
+        staging_git reset -q --hard
+      fi
+      rm -f "$NEXT/queue"
+      state_set status aborted
+      echo "Leállítva. A main és a telepített app érintetlen."
+      ;;
+    status) backport_status ;;
+    *) usage_backport ;;
+  esac
+}
+
+backport_status() {
+  if [ ! -f "$NEXT/state" ]; then
+    echo "Nincs kézi backport."
+    return 0
+  fi
+  local finished status
+  finished=$(state_get finished_at)
+  status=$(state_get status)
+  echo "kiadás:    $(state_get tag) (a main eddig: $(state_get base))"
+  echo "állapot:   $status   (kezdve: $(state_get started_at)${finished:+; kész: $finished})"
+  if [ "$status" = conflict ]; then
+    echo "elakadt:   $(git -C "$REPO" log -1 --format='%h %s' "$(state_get current)")"
+    echo "           ütköző fájlok: $(state_get conflict_files)"
+  fi
+  if [ "$status" = unverified ]; then
+    echo "elakadt:   a végső ellenőrzésen; javítás után: t3-fork backport continue"
+  fi
+  if [ "$status" = ready ]; then echo "következő: t3-fork publish"; fi
+  if [ -s "$NEXT/queue" ]; then echo "hátravan:  $(wc -l <"$NEXT/queue") commit"; fi
+  if [ -s "$NEXT/skipped" ]; then
+    echo "kimaradt:"
+    local sha subject files
+    while read -r sha subject; do
+      files=$(sed -n "s/^$sha //p" "$NEXT/skipped-files" 2>/dev/null)
+      echo "  $subject"
+      if [ -n "$files" ]; then echo "      ${files//,/, }"; fi
+    done <"$NEXT/skipped"
+  fi
+  echo "mappa:     $STAGING_DIR"
+  echo "napló:     $NEXT/run.log"
+}
+
+# Why the finished backport cannot become main, or nothing when it can.
+publish_blocker() {
+  local sha labels=""
+  if [ "$(state_get status)" != ready ]; then
+    echo "nincs kész backport (t3-fork backport status)."
+    return 0
+  fi
+  if [ -s "$NEXT/skipped" ]; then
+    while read -r sha _; do labels+="$(commit_label "$sha") "; done <"$NEXT/skipped"
+    echo "kimaradt belőle: ${labels% }; a main-ről is eltűnne. Hozd vissza egy új backporttal, vagy töröld a main-ről szándékosan."
+    return 0
+  fi
+  if [ "$(git -C "$REPO" rev-parse "$MAIN_REF")" != "$(state_get main)" ]; then
+    echo "a main a backport indítása óta változott (új PR?). Kezdd újra: t3-fork backport start $(state_get tag)"
+  fi
+}
+
+# Pushes the finished backport as main. The replaced main is kept as main-before-<tag> the first
+# time main moves to a release. The lease fails the push if main moved meanwhile.
+cmd_publish() {
+  lock
+  fetch_main
+  local reason tag head old
+  reason=$(publish_blocker)
+  if [ -n "$reason" ]; then
+    echo "Nem töltöm fel: $reason" >&2
+    exit 1
+  fi
+  tag=$(state_get tag)
+  head=$(state_get head)
+  old=$(state_get main)
+  if [ "$(state_get base)" != "$tag" ] &&
+    [ -z "$(git -C "$REPO" ls-remote origin "refs/heads/main-before-$tag" 7>&-)" ]; then
+    git -C "$REPO" push -q --no-follow-tags origin "$old:refs/heads/main-before-$tag" 7>&-
+  fi
+  git -C "$REPO" push -q --no-follow-tags --force-with-lease="main:$old" origin "$head:refs/heads/main" 7>&-
+  state_set status published
+  notify "Feltöltve: a fork main ága most $tag + a fork commitjai. A GitHub most megépíti a telepítőket (kb. 40 perc): https://github.com/$FORK_SLUG/actions"
+}
+
+cmd_status() {
+  local main newest release
+  fetch_main
+  main=$(git -C "$REPO" rev-parse "$MAIN_REF")
+  newest=$(fetch_stable_tags) || newest="?"
+  release=$(gh release view -R "$FORK_SLUG" --json tagName -q .tagName 2>/dev/null || echo "?")
+  echo "main:            $(git -C "$REPO" log -1 --format='%h' "$main") a(z) $(base_tag_of "$main") kiadásra épül"
+  echo "upstream:        a legújabb stabil kiadás $newest"
+  echo "fork kiadás:     $release (https://github.com/$FORK_SLUG/releases)"
+  echo "telepített app:  $(dpkg-query -W -f='${Version}' t3code 2>/dev/null || echo '-')"
+  echo "kézi backport:   $(state_get status || true)"
+}
+
+cmd_contract() {
+  local dir=${1:-$REPO}
+  if contract_check "$dir" ""; then
+    echo "Minden fork-bekötés a helyén ($dir)."
+  else
+    exit 1
+  fi
+}
+
+main() {
+  case "${1:-}" in
+    backport) shift; cmd_backport "$@" ;;
+    publish) cmd_publish ;;
+    status) cmd_status ;;
+    contract) shift; cmd_contract "$@" ;;
+    *)
+      sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+      exit 2
+      ;;
+  esac
+}
+
+# The tests source this file for its functions.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi
