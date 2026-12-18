@@ -1,10 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts/ipc";
 import * as Atom from "effect/reactivity/Atom";
+import { getMessages } from "gt-react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
-import { commitContextMenuPanel, onNextContextMenuPanel } from "../../contextMenuFallback";
+import {
+  commitContextMenuPanel,
+  onNextContextMenuPanel,
+  showContextMenuFallback,
+} from "../../contextMenuFallback";
 
 export interface ThreadCustomizeTarget {
   readonly threadRef: ScopedThreadRef;
@@ -94,6 +100,28 @@ export function previewThreadCustomizeFromNextMenu(
       appAtomRegistry.set(threadCustomizeTargetAtom, { ...target, open: false });
     }
   });
+}
+
+/**
+ * Shows a thread's context menu. Where Customize opens on hover (`hoverCustomize`), it is the
+ * app's own menu, also in the desktop app: a native menu cannot hold the panel beside an item.
+ * Elsewhere the platform's menu.
+ */
+export async function showThreadContextMenu<T extends string>(
+  api: Pick<LocalApi, "contextMenu">,
+  items: readonly ContextMenuItem<T>[],
+  position: { x: number; y: number } | undefined,
+  source: ContextMenuSource | undefined,
+  hoverCustomize: {
+    readonly threadRef: ScopedThreadRef;
+    readonly point: { readonly x: number; readonly y: number };
+  } | null,
+  options?: { minWidth: number },
+): Promise<T | null> {
+  if (hoverCustomize === null) return api.contextMenu.show(items, position, source, options);
+  const m = await getMessages();
+  previewThreadCustomizeFromNextMenu(hoverCustomize.threadRef, hoverCustomize.point);
+  return showContextMenuFallback(items, position, source, m, options?.minWidth);
 }
 
 export function closeThreadCustomize(): void {
