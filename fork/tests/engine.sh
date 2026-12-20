@@ -124,6 +124,100 @@ state_set status ready
 r commit -q --allow-empty -m "feat: merged meanwhile (#3)" && r push -q origin main && r fetch -q origin
 ok '[[ "$(publish_blocker)" == *"változott"* ]]'
 
+# --- the fork contract ------------------------------------------------------------------------
+# A tree is checked against its own contract: a backport that moves an integration point moves
+# its contract line with it.
+mkdir -p "$WORK/tree/fork"
+echo "moved here" >"$WORK/tree/moved.ts"
+printf '#7\tmoved.ts\tmoved here\tthe moved line\n' >"$WORK/tree/fork/contract.tsv"
+ok 'contract_check "$WORK/tree" "" >/dev/null'
+printf '#7\tmoved.ts\tnot here\tthe lost line\n' >"$WORK/tree/fork/contract.tsv"
+ok '! contract_check "$WORK/tree" "" >/dev/null'
+# A tree without one (a backport before the fork's tools are picked) is checked against the engine's.
+mkdir -p "$WORK/bare"
+ok '[[ "$(contract_check "$WORK/bare" "")" == *"#1 "* ]]'
+
+# --- the watch (t3-fork watch) ----------------------------------------------------------------
+H=3600 NOW=$(date +%s)
+WATCH_DIR=$WORK/watch WATCH_TRIES=1
+notify_desktop() { echo "$1" >>"$WORK/notified"; }
+
+# What it reads from GitHub. The answers as gh gives them, after each call's -q filter.
+GH_LAST_RUN="" GH_UPSTREAM="v0.1.17 2026-12-19T03:06:50Z"
+gh() {
+  case "$*" in
+    "api repos/Allain55/t3code/actions/workflows/fork-release.yml -q .state") echo active ;;
+    "api repos/Allain55/t3code/actions/workflows/fork-release.yml/runs?"*) echo "$GH_LAST_RUN" ;;
+    "api repos/pingdotgg/t3code/releases/latest "*) echo "$GH_UPSTREAM" ;;
+    "release view -R Allain55/t3code "*) echo v0.1.16-fork.3 ;;
+    *) return 1 ;;
+  esac
+}
+ok '[ "$(watch_facts)" = "active 0 v0.1.17 1797649610 v0.1.16-fork.3" ]'
+GH_LAST_RUN=2026-12-20T03:31:00Z
+ok '[ "$(watch_facts)" = "active 1797737460 v0.1.17 1797649610 v0.1.16-fork.3" ]'
+# Anything else is no reading, not a line with a field out of place.
+GH_UPSTREAM="v0.1.18-nightly.20261221.1 2026-12-21T03:00:00Z"
+ok '! watch_facts >/dev/null'
+GH_UPSTREAM=""
+ok '! watch_facts >/dev/null'
+unset -f gh
+
+# watch_facts' line: the workflow's state, its last scheduled run (0: never), upstream's newest
+# release and when it came out, the fork's latest release.
+github() { eval "watch_facts() { echo '$*'; }"; }
+# The notifications one watch run sends (a crash shows as CRASH); `fresh` forgets what was
+# already sent today.
+watched() {
+  : >"$WORK/notified"
+  (cmd_watch >/dev/null) || echo "CRASH $?"
+  cat "$WORK/notified"
+}
+fresh() { rm -f "$WATCH_DIR/notified"; }
+mkdir -p "$WATCH_DIR" && echo $((NOW - 100 * H)) >"$WATCH_DIR/since"
+
+github active $((NOW - 2 * H)) v0.1.17 $((NOW - 50 * H)) v0.1.17-fork.1
+ok '[ -z "$(watched)" ]'
+github disabled_manually $((NOW - 2 * H)) v0.1.17 $((NOW - 50 * H)) v0.1.17-fork.1
+ok '[[ "$(watched)" == *"ki van kapcsolva"* ]]'
+# Once a day: the same problem again today is no news.
+ok '[ -z "$(watched)" ]'
+sed -i 's/^[0-9-]* /2000-01-01 /' "$WATCH_DIR/notified"
+ok '[[ "$(watched)" == *"ki van kapcsolva"* ]]'
+# A notification no server took (a login before the desktop is up) is tried again.
+fresh
+notify_desktop() { return 1; }
+ok '[ "$(watched)" = "" ]'
+notify_desktop() { echo "$1" >>"$WORK/notified"; }
+ok '[[ "$(watched)" == *"ki van kapcsolva"* ]]'
+# GitHub can hold a fork's schedule back while the workflow still says active.
+github active 0 v0.1.17 $((NOW - 50 * H)) v0.1.17-fork.1
+ok '[[ "$(watched)" == *"nem futott"* ]]'
+github active $((NOW - 55 * H)) v0.1.17 $((NOW - 50 * H)) v0.1.17-fork.1
+fresh
+ok '[[ "$(watched)" == *"nem futott"* ]]'
+# One run GitHub dropped is no news.
+github active $((NOW - 31 * H)) v0.1.17 $((NOW - 50 * H)) v0.1.17-fork.1
+fresh
+ok '[ -z "$(watched)" ]'
+# A watch set up just now gives the first daily run its chance.
+rm "$WATCH_DIR/since" && fresh
+github active 0 v0.1.17 $((NOW - 50 * H)) v0.1.17-fork.1
+ok '[ -z "$(watched)" ] && [ -f "$WATCH_DIR/since" ]'
+echo $((NOW - 100 * H)) >"$WATCH_DIR/since"
+# Behind upstream once the daily run and its build have had their chance, not before.
+github active $((NOW - 2 * H)) v0.1.17 $((NOW - 31 * H)) v0.1.16-fork.3
+ok '[[ "$(watched)" == *"lemaradt"* ]]'
+github active $((NOW - 2 * H)) v0.1.17 $((NOW - 5 * H)) v0.1.16-fork.3
+fresh
+ok '[ -z "$(watched)" ]'
+# GitHub out of reach: a while is normal (offline, asleep), days are not.
+watch_facts() { return 1; }
+echo $((NOW - 10 * H)) >"$WATCH_DIR/reached"
+ok '[ -z "$(watched)" ]'
+echo $((NOW - 80 * H)) >"$WATCH_DIR/reached"
+ok '[[ "$(watched)" == *"nem éri el"* ]]'
+
 # --- the GitHub Actions plan (fork/ci.sh) -----------------------------------------------------
 plan() {
   : >"$WORK/output"

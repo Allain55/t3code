@@ -12,6 +12,8 @@
 #   t3-fork publish                   make the finished backport the fork's main
 #   t3-fork status                    the fork's main, the newest upstream release, the latest fork release
 #   t3-fork contract [DIR]            check that every fork PR is still wired into the code
+#   t3-fork watch [install]           notify when the fork's daily update on GitHub has stopped
+#                                     (install: run it three times a day, a systemd user timer)
 set -euo pipefail
 
 ENGINE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -24,8 +26,14 @@ VP="${VP:-$HOME/.local/share/vite-plus/bin/vp}"
 FORK_SLUG="Allain55/t3code"
 
 notify() {
-  notify-send -a "T3 Fork" -i t3code "T3 Fork" "$1" 2>/dev/null || true
+  notify_desktop "$1" normal || true
   echo "$1"
+}
+
+# A desktop notification; $2: its urgency (a critical one stays until it is closed). Fails when
+# no notification server took it, as at a login before the desktop is up.
+notify_desktop() {
+  notify-send -a "T3 Fork" -i t3code -u "$2" "T3 Fork" "$1" 2>/dev/null
 }
 
 # shellcheck source=lib.sh
@@ -206,12 +214,17 @@ cmd_publish() {
   notify "Feltöltve: a fork main ága most $tag + a fork commitjai. A GitHub most megépíti a telepítőket (kb. 40 perc): https://github.com/$FORK_SLUG/actions"
 }
 
+# The fork's latest release (vX.Y.Z-fork.N).
+fork_latest_release() {
+  gh release view -R "$FORK_SLUG" --json tagName -q .tagName
+}
+
 cmd_status() {
   local main newest release
   fetch_main
   main=$(git -C "$REPO" rev-parse "$MAIN_REF")
   newest=$(fetch_stable_tags) || newest="?"
-  release=$(gh release view -R "$FORK_SLUG" --json tagName -q .tagName 2>/dev/null || echo "?")
+  release=$(fork_latest_release 2>/dev/null || echo "?")
   echo "main:            $(git -C "$REPO" log -1 --format='%h' "$main") a(z) $(base_tag_of "$main") kiadásra épül"
   echo "upstream:        a legújabb stabil kiadás $newest"
   echo "fork kiadás:     $release (https://github.com/$FORK_SLUG/releases)"
@@ -228,12 +241,144 @@ cmd_contract() {
   fi
 }
 
+# --- the watch ------------------------------------------------------------------------------
+# GitHub can stop the daily update without telling anyone: it held the schedule of this fork back
+# while the workflow said "active", and it turns schedules off in a repository with no activity
+# for 60 days. The watch runs on this machine and notices.
+
+WATCH_DIR="$STATE_DIR/watch"
+# No scheduled run is news after two missed days: GitHub drops a scheduled run now and then.
+WATCH_RUN_HOURS=54
+# An upstream release with no fork release is news after the daily run, its build and a slow day.
+WATCH_RELEASE_HOURS=30
+# GitHub out of reach (offline, asleep, a lapsed login) is news after this long.
+WATCH_UNREACHABLE_HOURS=72
+# After a wake the network can take a while: tries 30 seconds apart before GitHub counts as out of
+# reach.
+WATCH_TRIES=${WATCH_TRIES:-10}
+
+# What GitHub says about the daily update, on one line: the "Fork release" workflow's state, when
+# its last scheduled run started (epoch seconds, 0 when it never ran), upstream's newest published
+# stable release, when it was published (epoch seconds), and the fork's latest release.
+watch_facts() {
+  local workflow="repos/$FORK_SLUG/actions/workflows/fork-release.yml"
+  local state last_run newest published release
+  state=$(gh api "$workflow" -q .state) || return 1
+  last_run=$(gh api "$workflow/runs?event=schedule&per_page=1" -q '.workflow_runs[0].created_at // ""') ||
+    return 1
+  last_run=$(epoch_of "$last_run") || return 1
+  # GitHub's latest release is the newest published one that is no prerelease (nightly).
+  read -r newest published < <(gh api "repos/$UPSTREAM_SLUG/releases/latest" -q '"\(.tag_name) \(.published_at)"') ||
+    return 1
+  published=$(epoch_of "$published") || return 1
+  release=$(fork_latest_release) || return 1
+  # Every field present, so none shifts into another's place on the line.
+  [ -n "$state" ] && [[ $newest =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "$published" != 0 ] &&
+    [ -n "$release" ] || return 1
+  echo "$state $last_run $newest $published $release"
+}
+
+# watch_facts, tried WATCH_TRIES times.
+watch_facts_waiting() {
+  local try
+  for ((try = 1; try <= WATCH_TRIES; try++)); do
+    watch_facts && return 0
+    [ "$try" -lt "$WATCH_TRIES" ] && sleep 30
+  done
+  return 1
+}
+
+# An ISO time as epoch seconds; 0 for none.
+epoch_of() {
+  if [ -n "$1" ]; then date -d "$1" +%s; else echo 0; fi
+}
+
+# What is wrong with the daily update, a line each, from watch_facts' line ($1) and when the watch
+# started ($2, epoch seconds), which stands in for a scheduled run that has not happened yet.
+watch_problems() {
+  local state last_run newest published release now
+  read -r state last_run newest published release <<<"$1"
+  now=$(date +%s)
+  if [ "$state" != active ]; then
+    echo "A GitHubon ki van kapcsolva a „Fork release” ($state), így a fork nem frissül. Visszakapcsolás: https://github.com/$FORK_SLUG/actions"
+  elif [ $((now - (last_run > $2 ? last_run : $2))) -gt $((WATCH_RUN_HOURS * 3600)) ]; then
+    echo "A „Fork release” több mint $WATCH_RUN_HOURS órája nem futott magától, így a fork nem frissül. A GitHubon az Actions fülön kell visszakapcsolni: https://github.com/$FORK_SLUG/actions"
+  fi
+  if newer_than "$newest" "${release%%-*}" && [ $((now - published)) -gt $((WATCH_RELEASE_HOURS * 3600)) ]; then
+    echo "A fork lemaradt: az upstream $newest már kint van, a fork még ${release%%-*}-on. A teendő az utolsó „Fork release” futás oldalán; ütközésnél: t3-fork backport start"
+  fi
+}
+
+# Notifies each problem line of $1 once a day; a notification no server took is tried next time.
+watch_notify() {
+  local today line seen="$WATCH_DIR/notified"
+  today=$(date +%F)
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    grep -qxF -- "$today $line" "$seen" 2>/dev/null && continue
+    notify_desktop "$line" critical && echo "$today $line" >>"$seen"
+  done <<<"$1"
+  # Only today's lines matter.
+  write_file "$seen" "$(grep "^$today " "$seen" 2>/dev/null || true)"
+}
+
+cmd_watch() {
+  case "${1:-}" in
+    install) watch_install; return ;;
+    "") ;;
+    *) echo "usage: t3-fork watch [install]" >&2; exit 2 ;;
+  esac
+  mkdir -p "$WATCH_DIR"
+  local now facts problems="" reached
+  now=$(date +%s)
+  [ -f "$WATCH_DIR/since" ] || write_file "$WATCH_DIR/since" "$now"
+  if facts=$(watch_facts_waiting); then
+    write_file "$WATCH_DIR/reached" "$now"
+    problems=$(watch_problems "$facts" "$(cat "$WATCH_DIR/since")")
+  else
+    reached=$(cat "$WATCH_DIR/reached" 2>/dev/null || cat "$WATCH_DIR/since")
+    if [ $((now - reached)) -gt $((WATCH_UNREACHABLE_HOURS * 3600)) ]; then
+      problems="A figyelő $((WATCH_UNREACHABLE_HOURS / 24)) napja nem éri el a GitHubot (gh auth status?), így nem tudja, frissül-e a fork."
+    fi
+  fi
+  watch_notify "$problems"
+  echo "${problems:-A fork napi frissítése rendben.}"
+}
+
+# Runs the watch three times a day, and at the next start after a missed time. The scheduled runs
+# get their chance from now on: a missing one is news a day after this.
+watch_install() {
+  local units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  mkdir -p "$units" "$WATCH_DIR"
+  write_file "$WATCH_DIR/since" "$(date +%s)"
+  write_file "$units/t3-fork-watch.service" "[Unit]
+Description=T3 Fork: is the fork's daily update on GitHub still running?
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/t3-fork watch"
+  write_file "$units/t3-fork-watch.timer" "[Unit]
+Description=T3 Fork: check the fork's daily update three times a day
+
+[Timer]
+OnCalendar=*-*-* 09,14,20:00:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target"
+  systemctl --user daemon-reload
+  systemctl --user enable --now t3-fork-watch.timer
+  echo "A figyelő be van állítva (systemctl --user list-timers t3-fork-watch.timer)."
+}
+
 main() {
   case "${1:-}" in
     backport) shift; cmd_backport "$@" ;;
     publish) cmd_publish ;;
     status) cmd_status ;;
     contract) shift; cmd_contract "$@" ;;
+    watch) shift; cmd_watch "$@" ;;
     *)
       sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
       exit 2
