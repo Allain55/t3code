@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# T3 Fork: runs the fork's own tool (fork/t3-fork in Allain55/t3code) as the fork's main has it,
+# so this machine and GitHub Actions use the same backport engine. Installed as
+# ~/.local/bin/t3-fork; `t3-fork` alone lists its commands (fork/README.md in the repo).
+set -euo pipefail
+
+REPO="${T3_FORK_REPO:-$HOME/dev/projects/t3code-fork}"
+ENGINES="${T3_FORK_STATE:-$HOME/.t3-fork}/engine"
+
+if ! git -C "$REPO" fetch -q origin main 2>/dev/null; then
+  echo "(A git fetch nem sikerült; a legutóbb letöltött main szerint futok.)" >&2
+fi
+sha=$(git -C "$REPO" rev-parse origin/main)
+dir="$ENGINES/$sha"
+mkdir -p "$ENGINES"
+# One extraction at a time: the watch's timer can start while a person runs the tool.
+(
+  flock 9
+  if [ ! -f "$dir/fork/t3-fork" ]; then
+    rm -rf "$dir.tmp"
+    mkdir -p "$dir.tmp"
+    git -C "$REPO" archive "$sha" fork | tar -x -C "$dir.tmp"
+    rm -rf "$dir"
+    mv "$dir.tmp" "$dir"
+    # The three newest are kept.
+    find "$ENGINES" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -rn | tail -n +4 |
+      cut -d' ' -f2- | xargs -r rm -rf
+  fi
+) 9>"$ENGINES/.lock"
+exec bash "$dir/fork/t3-fork" "$@"

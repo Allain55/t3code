@@ -8,12 +8,12 @@ az upstream változásaival.
 
 ## Röviden
 
-| Mikor | Mi történik / mit csinálsz |
-|---|---|
+| Mikor                                                                | Mi történik / mit csinálsz                                                                                                                                                       |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Minden nap, 03:30 UTC (magyar idő szerint télen 04:30, nyáron 05:30) | Az Actions megnézi, van-e új, közzétett stabil upstream kiadás. Ha van, ráteszi a fork commitjait, ellenőriz, frissíti a `main`-t, és kiadja a telepítőket. Neked nincs teendőd. |
-| A `main` változik (mergelt PR, `t3-fork publish`) | Ellenőrzi és kiadja a `main`-t úgy, ahogy van, akkor is, ha közben egy újabb upstream kiadás ütközés miatt vár. |
-| Az app jelzi, hogy van frissítés | Frissítsd, mint eddig. Ubuntun jelszót kér. |
-| E-mailt kapsz, hogy a „Fork release” futás elbukott | Egy fork commit ütközik az új kiadással. A futás oldalán (Summary) ott a teendő; lásd *Kézi backport*. Addig minden gép a régi, működő verzión marad. |
+| A `main` változik (mergelt PR, `t3-fork publish`)                    | Ellenőrzi és kiadja a `main`-t úgy, ahogy van, akkor is, ha közben egy újabb upstream kiadás ütközés miatt vár.                                                                  |
+| Az app jelzi, hogy van frissítés                                     | Frissítsd, mint eddig. Ubuntun jelszót kér.                                                                                                                                      |
+| E-mailt kapsz, hogy a „Fork release” futás elbukott                  | Egy fork commit ütközik az új kiadással. A futás oldalán (Summary) ott a teendő; lásd _Kézi backport_. Addig minden gép a régi, működő verzión marad.                            |
 
 ## Telepítés (egyszer, gépenként)
 
@@ -27,6 +27,19 @@ legfrissebb a „Latest” jelölésű.
   `0.1.16~fork.1`-ként kezeli, ami kisebb a `0.1.16`-nál. Ugyanazokat az adatokat használja (`~/.t3`).
 
 Utána az app maga frissül a fork kiadásaiból.
+
+**Ubuntun a kézi eszköz és a figyelő** (a `t3-fork` parancs, lásd _Kézi backport_ és _Figyelő_):
+
+```
+sudo apt install git gh
+gh auth login
+git clone https://github.com/Allain55/t3code.git ~/dev/projects/t3code-fork
+install -D -m755 ~/dev/projects/t3code-fork/fork/bin/t3-fork ~/.local/bin/t3-fork
+~/.local/bin/t3-fork watch install
+```
+
+Ha a `~/.local/bin` most jött létre, a `t3-fork` a következő bejelentkezéstől megy a teljes útvonal
+nélkül. A kézi backporthoz ezen felül a Node és a Vite+ kell (`~/.local/share/vite-plus/bin/vp`).
 
 ## Visszaállás az eredeti T3 Code-ra
 
@@ -124,7 +137,27 @@ Minden fork PR-hoz 1–3 sor arról, hol kötődik be az upstream kódjába: PR 
 leírás. Kiszűri, ha egy rosszul feloldott ütközés csendben kiejt egy funkciót (a v0.1.16-ra
 váltáskor így tűnt el a „Customize thread…” menüpont, és a typecheck meg a tesztek is átmentek).
 **Új fork PR-nál vegyél fel ide sorokat**, például egy prop átadásáról, egy hívásról, egy listaelemről.
-Kézi ellenőrzés: `t3-fork contract [mappa]`.
+Ha egy backportnál egy bekötés máshova kerül (például az upstream átnevezett egy fájlt), a sort is
+ott javítsd, a backport mappájának `fork/contract.tsv`-jében: mindig az ellenőrzött mappa saját
+szerződése számít. Kézi ellenőrzés: `t3-fork contract [mappa]`.
+
+## Figyelő
+
+A GitHub szólás nélkül is leállíthatja a napi frissítést: ennél a forknál az ütemezett futást addig
+nem indította, amíg az Actions fülön valaki nem engedélyezte (a workflow közben „active” volt), és egy
+nyilvános repóban 60 nap tevékenység nélkül kikapcsolja az ütemezést. A `t3-fork watch` ezért ezen
+a gépen naponta háromszor (9, 14 és 20 órakor, kihagyott időpont után induláskor) megnézi a GitHubot,
+és tartós értesítést küld, ha:
+
+- a „Fork release” workflow ki van kapcsolva;
+- több mint 54 órája nem futott ütemezetten, vagyis két napi futás is elmaradt (egyet a GitHub néha
+  kihagy); a `watch install` után a beállítás ideje számít;
+- egy upstream kiadás több mint 30 órája kint van, de a forknak még nincs rá kiadása;
+- 3 napja nem éri el a GitHubot (például lejárt a `gh` bejelentkezés); ébredés után 5 percig
+  vár a hálózatra, mielőtt egy futás sikertelennek számít.
+
+Ugyanarról naponta egyszer szól; ha az értesítés nem jelent meg (például bejelentkezéskor), a
+következő ellenőrzés újra próbálja. Beállítás: `t3-fork watch install`; kézzel: `t3-fork watch`.
 
 ## GitHub Actions
 
@@ -141,13 +174,15 @@ Kézi ellenőrzés: `t3-fork contract [mappa]`.
 
 ## Hol mi van
 
-| Hely | Mi |
-|---|---|
-| `fork/lib.sh` | a backport-motor (a GitHub és a kézi eszköz közös része) |
-| `fork/ci.sh` | a GitHub Actions lépései |
-| `fork/t3-fork` | a kézi eszköz; a gépeden `t3-fork` néven fut, mindig a `main` szerinti változatban |
-| `fork/contract.tsv` | a fork-szerződés |
-| `fork/i18n/` | a fordítási katalógusok újragenerálása backportnál |
-| `fork/tests/engine.sh` | a motor tesztjei (`bash fork/tests/engine.sh`, hálózat nélkül, `/tmp`-ben) |
-| `~/dev/projects/t3code-fork-next` | a kézi backport mappája |
-| `~/.t3-fork/next/` | a kézi backport állapota, naplója, ütközés-összefoglalói |
+| Hely                              | Mi                                                                                              |
+| --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `fork/lib.sh`                     | a backport-motor (a GitHub és a kézi eszköz közös része)                                        |
+| `fork/ci.sh`                      | a GitHub Actions lépései                                                                        |
+| `fork/t3-fork`                    | a kézi eszköz és a figyelő; a gépeden `t3-fork` néven fut, mindig a `main` szerinti változatban |
+| `fork/bin/t3-fork`                | a `~/.local/bin/t3-fork`: letölti a `main`-t, és annak `fork/t3-fork`-ját futtatja              |
+| `fork/contract.tsv`               | a fork-szerződés                                                                                |
+| `fork/i18n/`                      | a fordítási katalógusok újragenerálása backportnál                                              |
+| `fork/tests/engine.sh`            | a motor tesztjei (`bash fork/tests/engine.sh`, hálózat nélkül, `/tmp`-ben)                      |
+| `~/dev/projects/t3code-fork-next` | a kézi backport mappája                                                                         |
+| `~/.t3-fork/next/`                | a kézi backport állapota, naplója, ütközés-összefoglalói                                        |
+| `~/.t3-fork/watch/`               | a figyelő állapota; időzítő: `~/.config/systemd/user/t3-fork-watch.timer`                       |

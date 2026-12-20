@@ -70,7 +70,8 @@ upstream_release_tags() {
   if [ -n "${UPSTREAM_RELEASES:-}" ]; then
     tr ' ' '\n' <<<"$UPSTREAM_RELEASES"
   else
-    gh api "repos/$UPSTREAM_SLUG/releases?per_page=100" \
+    # Every page: upstream's nightlies fill a page in about three weeks.
+    gh api --paginate "repos/$UPSTREAM_SLUG/releases?per_page=100" \
       -q '.[] | select((.draft | not) and (.prerelease | not)) | .tag_name'
   fi | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; }
 }
@@ -289,11 +290,14 @@ skipped_prs() {
 
 # --- checks ---------------------------------------------------------------------------------
 
-# Checks the contract lines (contract.tsv) in tree $1. $2: PR numbers to leave out; $3: when
-# set, the only PR numbers to check (both separated by spaces). Prints the broken lines; fails
-# when there are any.
+# Checks the contract lines in tree $1, the tree's own fork/contract.tsv (a backport that moves an
+# integration point moves its line too), or the engine's where the tree has none. $2: PR numbers
+# to leave out; $3: when set, the only PR numbers to check (both separated by spaces). Prints the
+# broken lines; fails when there are any.
 contract_check() {
   local dir=$1 skip=" ${2:-} " only=" ${3:-} " pr file needle what broken=0
+  local contract="$dir/fork/contract.tsv"
+  [ -f "$contract" ] || contract=$CONTRACT
   while IFS=$'\t' read -r pr file needle what; do
     case "$pr" in '#'[0-9]*) ;; *) continue ;; esac
     [[ $skip == *" ${pr#\#} "* ]] && continue
@@ -302,7 +306,7 @@ contract_check() {
       echo "  $pr $what: nincs meg ez a szöveg: \"$needle\" ($file)"
       broken=1
     fi
-  done <"$CONTRACT"
+  done <"$contract"
   return "$broken"
 }
 
