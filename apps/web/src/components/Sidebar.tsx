@@ -14,6 +14,14 @@ import {
 } from "./chat/threadContextDrag";
 import { ThreadCustomizeHost } from "./sidebar/ThreadCustomizePopover";
 import { customizableThreadMenu } from "../fork/customizeThreadMenu";
+import {
+  listActiveThreads,
+  listDrafts,
+  orderSidebarRowKeys,
+  placeDraftRow,
+  planThreadDrop,
+  startsBelowActive,
+} from "../fork/newestLast";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
@@ -818,6 +826,10 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             };
           },
   });
+  const { activeThreads, activeListing } = listActiveThreads(partition.activeThreads, {
+    sortActiveBySend,
+    workingShelfEnabled,
+  });
   const draggableThreadKeys = resolveSidebarReorderableThreadKeys({
     threads: partition.visibleThreads,
     serverConfigs,
@@ -833,11 +845,12 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             getId: threadShellKey,
           }),
     draggableThreadKeys,
+    activeListing,
     activeThreads:
       optimisticDrop?.section !== "active" || optimisticDrop.order === null
-        ? partition.activeThreads
+        ? activeThreads
         : orderItemsByPreferredIds({
-            items: partition.activeThreads,
+            items: activeThreads,
             preferredIds: optimisticDrop.order,
             getId: threadShellKey,
           }),
@@ -1480,6 +1493,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const {
     pinnedThreads,
     draggableThreadKeys,
+    activeListing,
     activeThreads,
     workingThreads,
     snoozedThreads,
@@ -1692,9 +1706,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
-  const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
+  const sidebarDraftIds = listDrafts(draftIds, activeListing);
+  const listedDraftIds = showThreadList ? sidebarDraftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [...draftIdByRowKey.keys(), ...orderedThreadKeys];
+  const orderedRowKeys = orderSidebarRowKeys({
+    draftRowKeys: [...draftIdByRowKey.keys()],
+    orderedThreadKeys,
+    threadsBeforeDrafts: activeListing.newestLast ? pinnedKeys.length + activeKeys.length : 0,
+  });
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
@@ -2682,6 +2701,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
   const draggedKey = dragState?.activeKey;
   const dragActivationY = dragState?.activationY;
+  const arrangedKeysById = () =>
+    new Map(listedThreads.map((thread) => [threadShellKey(thread), thread.activeOrderKey ?? null]));
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
     const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
@@ -2724,7 +2745,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (thread === undefined || listed === undefined) return null;
     // An unpinned member of a pinned group lists under Pinned. A drop there pins it.
     const source = listed === "pinned" && thread.pinnedAt == null ? "active" : listed;
-    const plan = planSidebarThreadDrop({
+    const plan = planThreadDrop(planSidebarThreadDrop, activeListing, arrangedKeysById, {
       activeKey,
       activeSection: source,
       activePinned: thread.pinnedAt != null,
@@ -4201,7 +4222,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const items: ReactNode[] = [
                       <SidebarDraftBlock
                         key="draft-sessions"
-                        draftIds={draftIds}
+                        draftIds={sidebarDraftIds}
                         routeDraftComposer={routeDraftComposer}
                         terminalLabels={draftTerminalLabels}
                         jumpLabelByDraftId={draftJumpLabelById}
@@ -4215,7 +4236,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onFileDropDraft={handleFileDrop}
                       />,
                     ];
+                    let draftsEnd: number | undefined;
                     for (const item of sidebarListItems) {
+                      if (startsBelowActive(item)) draftsEnd ??= items.length;
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
@@ -4473,7 +4496,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           break;
                       }
                     }
-                    return items;
+                    return placeDraftRow(items, activeListing, draftsEnd);
                   })()}
                   {settledShelfExpanded && hiddenSettledCount > 0 ? (
                     <li className="list-none">
