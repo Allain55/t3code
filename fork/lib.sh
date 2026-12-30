@@ -17,7 +17,7 @@ UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/$UPSTREAM_SLUG.git}"
 CONTRACT="$ENGINE_DIR/contract.tsv"
 FILL="$ENGINE_DIR/i18n/fill.mjs"
 CATALOGS="apps/web/src/i18n/translations"
-TYPECHECKED_PACKAGES=(packages/contracts packages/client-runtime apps/server apps/web)
+TYPECHECKED_PACKAGES=(packages/contracts packages/shared packages/client-runtime apps/server apps/web)
 # The manifests upstream's release build versions (its .github/scripts/set-release-version.cjs).
 RELEASE_PACKAGE_FILES=(apps/server/package.json apps/desktop/package.json apps/web/package.json packages/contracts/package.json)
 VERSION_SUBJECT="chore(fork): version"
@@ -310,26 +310,56 @@ contract_check() {
   return "$broken"
 }
 
+# The errors in typecheck log $1 of package $2 that the package answers for, with repo paths. A
+# package's check also reads the files it imports from other packages, under its own options (an
+# older lib, say): a file inside another checked package is that package's to answer for, any
+# other file (its own, or one no checked package covers) is this one's. One process reads the
+# whole log, so no error is lost to a closed pipe.
+package_errors() {
+  awk -v package="$2" -v checked="${TYPECHECKED_PACKAGES[*]}" '
+    /error TS/ {
+      path = $0
+      sub(/\(.*/, "", path)
+      rest = substr($0, length(path) + 1)
+      n = split(package "/" path, parts, "/")
+      depth = 0
+      for (i = 1; i <= n; i++) {
+        if (parts[i] == "..") { if (depth > 0) depth-- }
+        else if (parts[i] != "." && parts[i] != "") stack[++depth] = parts[i]
+      }
+      file = stack[1]
+      for (i = 2; i <= depth; i++) file = file "/" stack[i]
+      count = split(checked, others, " ")
+      own = 1
+      for (k = 1; k <= count; k++) {
+        if (others[k] != package && index(file, others[k] "/") == 1) own = 0
+      }
+      if (own) print file rest
+    }' "$1"
+}
+
 # Typechecks the packages in parallel. An error in a shared package shows once, with its path
 # from the repo root, however many packages report it.
 typecheck_staging() {
-  local package log line path pids=() failed=() i=0
+  local package log pids=() failed=() i=0
   for package in "${TYPECHECKED_PACKAGES[@]}"; do
     in_staging "$package" ../../node_modules/.bin/effect-tsgo tsrs --noEmit >"$NEXT/typecheck-${package//\//-}.log" 2>&1 &
     pids+=($!)
   done
+  # A package fails on the errors it answers for (package_errors), or on a failed run with no
+  # error at all (a crash).
   for package in "${TYPECHECKED_PACKAGES[@]}"; do
-    wait "${pids[$i]}" || failed+=("$package")
+    log="$NEXT/typecheck-${package//\//-}.log"
+    if ! wait "${pids[$i]}" &&
+      { ! grep -q "error TS" "$log" || [ -n "$(package_errors "$log" "$package")" ]; }; then
+      failed+=("$package")
+    fi
     i=$((i + 1))
   done
   [ "${#failed[@]}" -eq 0 ] && return 0
   say "  typecheck hiba: ${failed[*]} (naplók: $NEXT/typecheck-*.log)"
   for package in "${failed[@]}"; do
-    log="$NEXT/typecheck-${package//\//-}.log"
-    while IFS= read -r line; do
-      path=${line%%(*}
-      echo "$(realpath -m --relative-to="$STAGING_DIR" "$STAGING_DIR/$package/$path")${line#"$path"}"
-    done < <(grep "error TS" "$log" || true)
+    package_errors "$NEXT/typecheck-${package//\//-}.log" "$package"
   done | awk '!seen[$0]++' | head -8 | cut -c1-240 | sed 's/^/    /' || true
   return 1
 }
