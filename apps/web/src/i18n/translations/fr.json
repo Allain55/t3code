@@ -13198,5 +13198,11 @@
   "bb1270b2126e33f3": ["Sur ", ["count"], " environnements"],
   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
-  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."]
+  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
+  "3ff5bdeee066ecd3": "Personnaliser le fil…",
+  "139a07fcad8cba44": "Échec de la personnalisation du fil",
+  "2578df498fa60c90": "Couleur du fil",
+  "764401b752ff9b17": "Couleur par défaut",
+  "aa0df4eab06f5182": "Lettres",
+  "3c16eb58fc7d5272": "Personnaliser le fil"
 }

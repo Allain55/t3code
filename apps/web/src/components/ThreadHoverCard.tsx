@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { useThreadCustomizeOpen } from "./sidebar/threadCustomizeState";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { TooltipPopup } from "./ui/tooltip";
 import { cn } from "~/lib/utils";
@@ -22,9 +23,12 @@ export function ThreadHoverCardTrigger({
 }: Omit<ComponentProps<typeof SharedTooltipTrigger>, "label" | "variant" | "className"> & {
   card: ReactNode;
 }) {
+  // Fork: the panel opens where the card would.
+  const customizing = useThreadCustomizeOpen();
   return (
     <SharedTooltipTrigger
       {...props}
+      disabled={props.disabled === true || customizing}
       label={card}
       side={side}
       align={align}

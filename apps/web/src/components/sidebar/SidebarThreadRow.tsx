@@ -1,4 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { threadAccentRowClassName, threadIconProject } from "../../fork/threadAppearance";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -860,7 +861,12 @@ export function ThreadTopStatusLabel(props: {
         ? (thread.latestRun?.completedAt ?? null)
         : null;
   return (
-    <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
+    <span
+      className={cn(
+        "thread-accent-status inline-flex items-center gap-1 font-medium",
+        topStatus.className,
+      )}
+    >
       <TopStatusIcon icon={topStatus.icon} />
       {/* Not a live region: a collapsed sidebar is inert, so
           BackgroundThreadAnnouncer and the open thread's
@@ -1329,6 +1335,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
+    threadAccentRowClassName(thread, props.isActive || isSelected),
   );
   const sortable = props.sortable;
   const sortableRootProps = sortable
@@ -1563,9 +1570,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   );
   // Components are created here rather than in itemNode, where the compiler cannot cache them:
   // a fresh element would re-render each one whenever the row does.
-  const projectFavicon = props.project ? (
+  const iconProject = threadIconProject(thread, props.project);
+  const projectFavicon = iconProject ? (
     <ProjectFavicon
-      project={props.project}
+      project={iconProject}
       fallbackProjects={projectIconFallbacks}
       className={cn(
         "size-4 shrink-0",
@@ -1994,9 +2002,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     DIMMED_PROJECT_ICON_CLASS_NAME,
                 )}
               >
-                {props.project ? (
+                {iconProject ? (
                   <ProjectFavicon
-                    project={props.project}
+                    project={iconProject}
                     fallbackProjects={projectIconFallbacks}
                     className="size-4"
                   />
@@ -2052,7 +2060,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <PendingSyncLabel />
                     </span>
                   ) : variantAction === "unsnooze" && props.snoozedUntil !== null ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
+                    <span className="thread-accent-status inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
                       {/* The clock tells a wake time from an age at a glance. */}
                       <AlarmClockIcon aria-hidden className="size-3" />
                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
@@ -2062,7 +2070,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     // Outline rows keep the room for the title and show the icon alone.
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 text-xs font-medium",
+                        "thread-accent-status inline-flex items-center gap-1 text-xs font-medium",
                         topStatus.className,
                       )}
                     >
@@ -2412,6 +2420,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     props.isHighlighted || props.isRouteActive,
   );
   const isRegeneratingTitle = thread.titleRegeneration != null;
+  const iconProject = threadIconProject(thread, props.project);
   const rowRef = (row: HTMLElement | null) => {
     setDragNodeRef(row);
     return leaseRowRef(row);
@@ -2533,13 +2542,14 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                 "forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2",
               isFileDragOver && "ring-1 ring-inset ring-primary/70",
               isFileDragOver && !props.isRouteActive && "bg-sidebar-row-hover",
+              threadAccentRowClassName(thread, props.isHighlighted || props.isRouteActive),
             )}
           />
         }
       >
-        {props.project ? (
+        {iconProject ? (
           <ProjectFavicon
-            project={props.project}
+            project={iconProject}
             fallbackProjects={projectIconFallbacks}
             className={cn(
               "size-4 shrink-0 transition-opacity",

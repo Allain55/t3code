@@ -2,6 +2,7 @@ import {
   backgroundWorkHoldsCompletion,
   backgroundWorkNeedsUserAction,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import type { OrchestrationV2ThreadAppearance } from "@t3tools/contracts/fork/threadAppearance";
 import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
 import type {
   EnvironmentId,
@@ -237,6 +238,8 @@ export interface EnvironmentThreadShell {
   readonly hasPendingUserInput: boolean;
   readonly pendingUserInputAt?: string | null;
   readonly pendingSubagentRequest?: PendingSubagentRequest | null;
+  /** Fork: absent from older servers and from threads that keep their project's look. */
+  readonly appearance?: OrchestrationV2ThreadAppearance;
   /** Guest messages waiting for the owner to send or dismiss. */
   readonly pendingGuestMessageCount?: number;
   readonly hasActionableProposedPlan: boolean;
@@ -461,6 +464,7 @@ export function presentThreadShell(
       ? {}
       : { lastVisitedAt: nullableIso(thread.lastVisitedAt) }),
     opens: thread.opens ?? null,
+    ...(thread.appearance == null ? {} : { appearance: thread.appearance }),
     titleRegeneration:
       thread.titleRegeneration == null
         ? null

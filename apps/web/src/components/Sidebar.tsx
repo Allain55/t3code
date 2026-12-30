@@ -12,6 +12,8 @@ import {
   endThreadContextDrag,
   moveThreadContextDrag as moveThreadContextDragGhost,
 } from "./chat/threadContextDrag";
+import { ThreadCustomizeHost } from "./sidebar/ThreadCustomizePopover";
+import { customizableThreadMenu } from "../fork/customizeThreadMenu";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
@@ -3424,8 +3426,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        const threadMenu = customizableThreadMenu({
+          api,
+          threadRef,
+          messages,
+          besideMenu: !isMobile,
+          canOperate: () => canOperateThreads([thread]),
+          checkOperate: () => checkThreadOperations([thread], false, messages),
+        });
         const clicked = await settlePromise(() =>
-          api.contextMenu.show(
+          threadMenu.show(
             buildSidebarThreadMenuItems(
               {
                 canOperate: readEnvironmentScope(
@@ -4508,6 +4518,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter isElectron={isElectron} />
+      <ThreadCustomizeHost />
     </SidebarFolderDrop>
   );
 }

@@ -1,5 +1,6 @@
 import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
 import { type M, mSource, msg } from "gt-react";
+import { createContextMenuPanels } from "./fork/contextMenuPanel";
 
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 import { focusedThreadPopout } from "./threadPopoutStore";
@@ -306,6 +307,13 @@ export function showContextMenuFallback<T extends string>(
     let isDisposed = false;
     let canDismissFromPointer = false;
 
+    const panels = createContextMenuPanels<T>({
+      view,
+      menuStack,
+      cleanup: (result) => cleanup(result),
+      closeMenusFromLevel: (level) => closeMenusFromLevel(level),
+    });
+
     const stopSafePolygonFromLevel = (minLevel: number) => {
       for (let index = minLevel; index < safePolygonByLevel.length; index += 1) {
         const guard = safePolygonByLevel[index];
@@ -322,6 +330,7 @@ export function showContextMenuFallback<T extends string>(
       if (isDisposed) {
         return;
       }
+      if (panels.settle(result)) return;
       isDisposed = true;
       stopSafePolygonFromLevel(0);
       if (activeContextMenuDismiss === dismiss) {
@@ -408,7 +417,9 @@ export function showContextMenuFallback<T extends string>(
       stopSafePolygonFromLevel(0);
       event.preventDefault();
       event.stopPropagation();
-      if (target && target !== submenuTriggerStack[level + 1]) closeMenusFromLevel(level + 1);
+      if (target && target !== submenuTriggerStack[level + 1] && !panels.isTrigger(target)) {
+        closeMenusFromLevel(level + 1);
+      }
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "nearest" });
     };
@@ -434,6 +445,7 @@ export function showContextMenuFallback<T extends string>(
     };
 
     const closeMenusFromLevel = (level: number) => {
+      panels.closingFrom(level);
       stopSafePolygonFromLevel(Math.max(0, level - 1));
       if (
         level > 0 &&
@@ -735,10 +747,12 @@ export function showContextMenuFallback<T extends string>(
           }
         }
 
+        panels.addItem(button, item, level);
         inner.appendChild(button);
       }
 
       menu.appendChild(inner);
+      panels.addMenu(menu);
 
       menu.addEventListener("mouseenter", () => {
         if (level > 0) {
