@@ -9,6 +9,7 @@ import { getMessages, msg } from "gt-react";
 import { isWebUrl } from "@t3tools/shared/url";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
+import { openWebUrlOnHost } from "./browser/hostBrowserOpener";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
 
 let cachedApi: LocalApi | undefined;
@@ -36,6 +37,7 @@ export function createLocalApi(): LocalApi {
         }
 
         if (!isWebUrl(url)) throw new Error(m(msg("Unable to open link.")));
+        if (await openWebUrlOnHost(url)) return;
         // `noopener` makes open() return null even on success, so open a blank tab to detect a
         // blocked pop-up, then navigate it through a `noreferrer` link to keep our origin private.
         const opened = window.open("", "_blank");

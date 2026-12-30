@@ -5,6 +5,7 @@ import {
   OrchestrationV2SearchThreadsInput,
   OrchestrationV2SearchThreadsResult,
 } from "./orchestrationV2.ts";
+import { FORK_RPCS, FORK_WS_METHODS } from "./fork/rpc.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import {
   AgentMcpServers,
@@ -557,6 +558,7 @@ export const WS_METHODS = {
   threadsMoveWorkspace: "threads.moveWorkspace",
 
   shellOpenInEditor: "shell.openInEditor",
+  ...FORK_WS_METHODS,
 
   filesystemBrowse: "filesystem.browse",
   workspaceListFolders: "workspace.listFolders",
@@ -2985,6 +2987,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
+  ...FORK_RPCS,
   WsFilesystemBrowseRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,

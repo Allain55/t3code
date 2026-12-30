@@ -1441,3 +1441,6 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(ExternalLauncher, make);
+
+// Fork: for fork/OpenLink.ts.
+export { buildBrowserLaunch, hasGraphicalLinuxSession, readEditorEnv, shouldUseWindowsHostFromWsl };

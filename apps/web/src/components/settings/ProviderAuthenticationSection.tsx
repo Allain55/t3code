@@ -58,6 +58,7 @@ import { toastManager } from "../ui/toast";
 import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { keepInThisBrowser } from "../../browser/hostBrowserOpener";
 import { readProviderAuthCallbackMode } from "./providerSignInRouting";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
@@ -239,6 +240,7 @@ export function ProviderAuthenticationSection({
         pending?.close();
         return;
       }
+      if (!pending) keepInThisBrowser(url);
       if (pending) pending.location.href = url;
       else await ensureLocalApi().shell.openExternal(url);
       setError(null);

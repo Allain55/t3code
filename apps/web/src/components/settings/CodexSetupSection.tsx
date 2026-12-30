@@ -33,6 +33,7 @@ import { providerVersionState } from "@t3tools/client-runtime/provider-update";
 import { codexAuthHandoffUrl } from "@t3tools/shared/codexAuthHandoff";
 import { providerAuthReturnUrl } from "@t3tools/shared/providerAuthReturnUrl";
 import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import { keepInThisBrowser } from "../../browser/hostBrowserOpener";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -406,6 +407,7 @@ function ManagedCodexSetup({
           completeAuth({ environmentId, input: { instanceId, flowId, callbackUrl } }),
         );
       } else {
+        keepInThisBrowser(authorizationUrl);
         await ensureLocalApi().shell.openExternal(authorizationUrl);
       }
     } catch {
