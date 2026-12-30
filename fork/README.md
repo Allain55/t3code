@@ -60,8 +60,20 @@ a backport minden kiadáshoz újra elkészíti, a régit nem viszi tovább.
 
 ## Kézi backport
 
-Akkor kell, ha az Actions futás elbukott, mert egy fork commit ütközik az új kiadással. A te
-gépeden, terminálból (innen nyitja meg a VS Code-ot):
+Akkor kell, ha az Actions futás elbukott, mert egy fork commit ütközik az új kiadással. Nem sürgős:
+addig minden gép a régi, működő verzión marad. A gépeden, terminálból:
+
+1. `t3-fork backport start`: az első ütközésnél megáll, és megnyitja a fájlokat a VS Code-ban.
+2. Oldd fel az ütközést. A fork része többnyire egyetlen bekötő sor: fogadd el az upstream változatát,
+   és tedd vissza mellé ezt a sort.
+3. `t3-fork backport continue`: ellenőriz, commitol, megy tovább. A 2–3. lépést ismételd, amíg ezt nem
+   írja: „A backport kész”.
+4. `t3-fork publish`: a kész backport lesz a `main`, és a GitHub kb. 40 perc alatt kiadja a telepítőket.
+
+Ha elakadsz: `t3-fork backport status` megmutatja, hol tartasz, `t3-fork backport abort` leállítja, és a
+`main` meg az appok érintetlenek maradnak.
+
+### Részletek
 
 ```
 t3-fork backport start             # a legújabb stabil kiadásra (vagy: start v0.1.17), 3-10 perc
@@ -110,6 +122,11 @@ meglévő szövegek fordítását módosítja, azt a backport nem viszi át: azt
 
 **Tipikus helyzetek:**
 
+- **Egy fork-bekötés ütközik**, például `...forkHandlers,` vagy egy `import … "../fork/…"` sor. Az
+  upstream a szomszéd sorokat írta át: maradjon az ő változata, és mellé a fork sora.
+- **Nincs ütközés, de a typecheck egy `src/fork/` fájlra jelez.** Az upstream átnevezett vagy áthelyezett
+  valamit, amit a fork használ. A `src/fork/` fájlt igazítsd az új névhez a
+  `~/dev/projects/t3code-fork-next` mappában, aztán `t3-fork backport continue`.
 - **Az upstream átnevezett vagy kettévágott egy függvényt, amibe a fork belenyúlt.** A fork
   változtatását az új helyre kell vinni; az összefoglaló upstream commitlistájában látszik, hova került.
 - **A typecheck szerint egy objektumból hiányzik egy mező**, például egy új upstream „exhaustive”
