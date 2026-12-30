@@ -137,6 +137,22 @@ ok '! contract_check "$WORK/tree" "" >/dev/null'
 mkdir -p "$WORK/bare"
 ok '[[ "$(contract_check "$WORK/bare" "")" == *"#1 "* ]]'
 
+# --- typecheck logs ---------------------------------------------------------------------------
+# A package's check reads other packages' files under its own options. A file a checked package
+# owns is that package's to answer for; any other file counts for the package whose log has it.
+printf '%s\n' \
+  "src/own.ts(1,1): error TS1: own" \
+  "../../packages/shared/src/shared.ts(2,2): error TS2: checked elsewhere" \
+  "../../packages/provider-core/src/core.ts(3,3): error TS3: no one else checks it" \
+  "Found 3 errors." >"$WORK/typecheck.log"
+ok '[ "$(package_errors "$WORK/typecheck.log" apps/web | cut -d"(" -f1 | tr "\n" " ")" = "apps/web/src/own.ts packages/provider-core/src/core.ts " ]'
+printf '%s\n' "../../packages/shared/src/shared.ts(2,2): error TS2: checked elsewhere" >"$WORK/typecheck.log"
+ok '[ -z "$(package_errors "$WORK/typecheck.log" apps/web)" ]'
+# Thousands of errors: every one is read, none lost to a closed pipe.
+for i in $(seq 5000); do echo "../../packages/shared/src/s.ts($i,1): error TS2: x"; done >"$WORK/typecheck.log"
+echo "src/last.ts(9,9): error TS1: own" >>"$WORK/typecheck.log"
+ok '[ "$(package_errors "$WORK/typecheck.log" apps/web)" = "apps/web/src/last.ts(9,9): error TS1: own" ]'
+
 # --- the watch (t3-fork watch) ----------------------------------------------------------------
 H=3600 NOW=$(date +%s)
 WATCH_DIR=$WORK/watch WATCH_TRIES=1
