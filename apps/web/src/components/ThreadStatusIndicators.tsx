@@ -1,4 +1,5 @@
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./pullRequest/changeRequestTerm";
+import { withSideChatPill } from "../fork/sideChatStatus";
 import {
   scopeProjectRef,
   scopedThreadKey,
@@ -1290,12 +1291,13 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
     linkedPullRequest?.sourceControlProvider ?? resolveDisplayedThreadPrProvider(displayedPrInput),
     m,
   );
-  const threadStatus = resolveThreadStatusPill({
+  const ownStatus = resolveThreadStatusPill({
     thread: {
       ...thread,
       lastVisitedAt,
     },
   });
+  const threadStatus = withSideChatPill(thread, ownStatus);
 
   const supportsMultiplePullRequests = useSupportsMultiplePullRequests(thread.environmentId);
   const pendingLink =

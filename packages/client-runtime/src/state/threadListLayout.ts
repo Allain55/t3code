@@ -28,6 +28,7 @@ import { formatCompactRelativeElapsed, relativeTimeElapsedMs } from "../relative
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
 import { createInboxReturnTracker } from "./threadInbox.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
+import { showsSideChatsInFolderDot } from "../fork/sideChatRollup.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
 import { threadHandoffClosesComposer } from "./peerLinks.ts";
 import {
@@ -511,6 +512,10 @@ export function resolveProjectFolderDot(
       status === "limited"
     )
       return "attention";
+    if (showsSideChatsInFolderDot(thread, status)) {
+      hasWorking = true;
+      continue;
+    }
     if (status === "failed") hasFailed = true;
     else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
     else if (status === "working" || status === "preparing" || status === "waiting")

@@ -30,6 +30,8 @@ import { createListedThreadGroupsCache } from "./threadGroups.ts";
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+import { createSideChatRollup } from "../fork/sideChatRollup.ts";
+import { sameWorkingSideChats } from "../fork/sideChats.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import {
   arrayElementsEqual,
@@ -372,6 +374,7 @@ function sameQuietThreadShell(
     previous.connectionPhase === next.connectionPhase &&
     previous.pendingSubagentRequest === next.pendingSubagentRequest &&
     previous.remoteWorking === next.remoteWorking &&
+    sameWorkingSideChats(previous.workingSideChats, next.workingSideChats) &&
     sameQuietThread(previous.source, next.source, threadRuntimeIsActive(next.runtime))
   );
 }
@@ -526,7 +529,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     OrchestrationV2ThreadShell,
     Map<string, EnvironmentThreadShell>
   >();
-  const scopedThread = (
+  const ownScopedThread = (
     environmentId: EnvironmentId,
     thread: OrchestrationV2ThreadShell,
     subagentRequests: ReadonlyMap<ThreadId, PendingSubagentRequest>,
@@ -790,7 +793,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     return flags;
   }).pipe(Atom.withLabel("environment-delegated-subagent-requests"));
 
-  const pendingSubagentRequestsAtom = Atom.family((environmentId: EnvironmentId) => {
+  const ownSubagentRequestsAtom = Atom.family((environmentId: EnvironmentId) => {
     let previous: ReadonlyMap<ThreadId, PendingSubagentRequest> = EMPTY_SUBAGENT_REQUESTS;
     return Atom.make((get) => {
       const rolledUp =
@@ -808,6 +811,13 @@ export function createEnvironmentThreadShellAtoms(input: {
       previous = next;
       return next;
     }).pipe(Atom.withLabel(`environment-pending-subagent-requests:${environmentId}`));
+  });
+  // Fork: the requests carry each parent's working side chats to every scopedThread call.
+  const { pendingSubagentRequestsAtom, scopedThread } = createSideChatRollup({
+    requestsAtom: ownSubagentRequestsAtom,
+    sideChatsByParentAtom: environmentSideChatsByParentAtom,
+    connectionPhaseAtom: input.connectionPhaseAtom,
+    scopedThread: ownScopedThread,
   });
 
   const environmentThreadRefsAtom = Atom.family((environmentId: EnvironmentId) => {

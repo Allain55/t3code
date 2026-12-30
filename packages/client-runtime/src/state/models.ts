@@ -3,6 +3,7 @@ import {
   backgroundWorkNeedsUserAction,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { OrchestrationV2ThreadAppearance } from "@t3tools/contracts/fork/threadAppearance";
+import { sideChatsKeepWorking, type WorkingSideChats } from "../fork/sideChats.ts";
 import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
 import type {
   EnvironmentId,
@@ -160,7 +161,8 @@ export function threadFollowsConnection(
   return (
     threadRuntimeIsActive(thread.runtime) ||
     (thread.runtime?.status === "idle" &&
-      backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? []))
+      backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) ||
+    sideChatsKeepWorking(thread)
   );
 }
 
@@ -238,6 +240,8 @@ export interface EnvironmentThreadShell {
   readonly hasPendingUserInput: boolean;
   readonly pendingUserInputAt?: string | null;
   readonly pendingSubagentRequest?: PendingSubagentRequest | null;
+  /** Fork: side chats working for this thread; lists hide them, so their parent shows it. */
+  readonly workingSideChats?: WorkingSideChats;
   /** Fork: absent from older servers and from threads that keep their project's look. */
   readonly appearance?: OrchestrationV2ThreadAppearance;
   /** Guest messages waiting for the owner to send or dismiss. */
