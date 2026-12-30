@@ -115,7 +115,7 @@ meglévő szövegek fordítását módosítja, azt a backport nem viszi át: azt
 - **A typecheck szerint egy objektumból hiányzik egy mező**, például egy új upstream „exhaustive”
   lista miatt. A fork mezőjét abba is fel kell venni.
 - **Egy fork tesztfájl `vi.mock`-ot használ, és a lint jelez.** Az upstream szabálya ezt tiltja; a
-  fájlt az `oxlint-plugin-t3code/legacy-mock-soup-allowlist.json` listára lehet venni.
+  fájl első sora legyen `// oxlint-disable t3code/no-mock-soup-in-tests -- <miért>`, ne az upstream listája.
 - **Minden zöld, de egy funkció mégis eltűnt.** Erre való a fork-szerződés (lent).
 
 ## A main ága és az új PR-ok
@@ -131,12 +131,36 @@ meglévő szövegek fordítását módosítja, azt a backport nem viszi át: azt
   viszi.
 - Az upstreamtől örökölt workflow-k le vannak tiltva; az Actions minden kiadás után letiltja az újakat.
 
+## Hogyan írj a forkba, hogy ne ütközzön
+
+Az ütközések nem a fork kódjának méretéből jönnek, hanem abból, hogy hány ponton ír bele upstream
+fájlokba. Ezért:
+
+- **A fork kódja saját fájlban van**, a csomag `src/fork/` mappájában (`apps/web/src/fork/`,
+  `apps/server/src/fork/`, `packages/contracts/src/fork/`, `packages/client-runtime/src/fork/`). A két
+  csomagból `@t3tools/contracts/fork/<fájl>` és `@t3tools/client-runtime/fork/<fájl>` néven importálható.
+- **Upstream fájlba csak bekötés kerül:** egy külön importsor és egy-egy egysoros hívás. Burkold be az
+  upstream függvény eredményét (`withSideChatStatus(gt, thread, topStatus)`), és ne írd át a belsejét.
+- **Upstream importlistát, kommentet és tesztet ne szerkessz.** Az import külön sor, két olyan sor között,
+  amelyek régóta egymás mellett állnak; új mező vagy tulajdonság is ilyen helyre kerüljön.
+- **A fork tesztjei a `fork/` mappákban vannak.** Ha a fork az upstream egy képernyőjének viselkedését
+  változtatja meg, az egy kapcsoló az `apps/web/src/fork/flags.ts`-ben: az upstream tesztjei
+  kikapcsolva futnak (`test/forkFlagsOff.setup.ts`), a fork tesztje bekapcsolja.
+- **Az összetartozó PR-ok egy commitban vannak a `main`-en** (`… (#1, #3, #7, #11, backport onto …)`),
+  hogy ugyanazokat a sorokat ne kelljen többször feloldani.
+
+Próba, mielőtt az upstream kiad: `t3-fork rehearse` megmutatja, hol ütközne most a `main` az upstream
+legfrissebb kiadásával, nightlyval együtt. Csak olvas, pár másodperc.
+
 ## Fork-szerződés: `fork/contract.tsv`
 
 Minden fork PR-hoz 1–3 sor arról, hol kötődik be az upstream kódjába: PR szám, fájl, pontos szöveg,
 leírás. Kiszűri, ha egy rosszul feloldott ütközés csendben kiejt egy funkciót (a v0.1.16-ra
 váltáskor így tűnt el a „Customize thread…” menüpont, és a typecheck meg a tesztek is átmentek).
 **Új fork PR-nál vegyél fel ide sorokat**, például egy prop átadásáról, egy hívásról, egy listaelemről.
+Az utolsó, elhagyható oszlop azt mondja meg, hány helyen fordul elő a szöveg. Ha az upstream több (vagy
+kevesebb) helyen használja, az nem állítja meg a frissítést, hanem a kiadás jegyzetébe kerül: ott a
+fork funkciója még hiányozhat.
 Ha egy backportnál egy bekötés máshova kerül (például az upstream átnevezett egy fájlt), a sort is
 ott javítsd, a backport mappájának `fork/contract.tsv`-jében: mindig az ellenőrzött mappa saját
 szerződése számít. Kézi ellenőrzés: `t3-fork contract [mappa]`.

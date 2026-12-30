@@ -143,13 +143,20 @@ cmd_report() {
 }
 
 cmd_notes() {
-  local version=${1:?} base
+  local version=${1:?} base counts
   fetch_stable_tags >/dev/null
   base=$(base_tag_of HEAD)
   echo "A T3 Code $base upstream kiadása, rajta a fork commitjai:"
   echo
   git -C "$REPO" log --reverse --no-merges --format='%H %s' "$base..HEAD" | drop_version_commits | cut -d' ' -f2- | sed 's/^/- /'
   echo
+  counts=$(contract_counts "$REPO")
+  if [ -n "$counts" ]; then
+    echo "A szerződésben (fork/contract.tsv) rögzítettől eltérő helyek. Ha az upstream új helyen is használja, ott a fork funkciója még hiányozhat:"
+    echo
+    sed 's/^  megnézendő: /- /' <<<"$counts"
+    echo
+  fi
   echo "Telepítés: Windowson a \`.exe\` (aláíratlan: SmartScreen → További információ → Futtatás mindenképp), Ubuntun \`sudo apt install ./<a .deb fájl>\`. Utána az app innen frissül magától."
 }
 

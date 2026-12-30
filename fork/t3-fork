@@ -12,6 +12,8 @@
 #   t3-fork publish                   make the finished backport the fork's main
 #   t3-fork status                    the fork's main, the newest upstream release, the latest fork release
 #   t3-fork contract [DIR]            check that every fork PR is still wired into the code
+#   t3-fork rehearse [TAG]            where main's commits would conflict with the newest upstream
+#                                     release, nightlies included; changes nothing
 #   t3-fork watch [install]           notify when the fork's daily update on GitHub has stopped
 #                                     (install: run it three times a day, a systemd user timer)
 set -euo pipefail
@@ -232,10 +234,32 @@ cmd_status() {
   echo "kézi backport:   $(state_get status || true)"
 }
 
+cmd_rehearse() {
+  local tag=${1:-} main base conflicts
+  # shellcheck disable=SC2064 # REPO as it is now
+  trap "git -C '$REPO' update-ref -d refs/t3-fork/rehearse" EXIT
+  fetch_main
+  fetch_stable_tags >/dev/null || { echo "Az upstream kiadásai nem olvashatók." >&2; exit 1; }
+  [ -n "$tag" ] || tag=$(gh api "repos/$UPSTREAM_SLUG/releases?per_page=1" -q '.[0].tag_name')
+  git -C "$REPO" fetch -q --no-tags "$UPSTREAM_URL" "+refs/tags/$tag:refs/t3-fork/rehearse" ||
+    { echo "Nincs ilyen upstream tag: $tag" >&2; exit 1; }
+  main=$(git -C "$REPO" rev-parse "$MAIN_REF")
+  base=$(base_tag_of "$main")
+  conflicts=$(rehearse "$base..$main" refs/t3-fork/rehearse) ||
+    { echo "A próba nem futott le." >&2; exit 1; }
+  if [ -z "$conflicts" ]; then
+    echo "A main ($base + a fork commitjai) ütközés nélkül kerülne a(z) $tag kiadásra."
+  else
+    echo "A main ($base + a fork commitjai) itt ütközne a(z) $tag kiadással:"
+    echo "$conflicts"
+  fi
+}
+
 cmd_contract() {
   local dir=${1:-$REPO}
   if contract_check "$dir" ""; then
     echo "Minden fork-bekötés a helyén ($dir)."
+    contract_counts "$dir"
   else
     exit 1
   fi
@@ -378,6 +402,7 @@ main() {
     publish) cmd_publish ;;
     status) cmd_status ;;
     contract) shift; cmd_contract "$@" ;;
+    rehearse) shift; cmd_rehearse "$@" ;;
     watch) shift; cmd_watch "$@" ;;
     *)
       sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'

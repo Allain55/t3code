@@ -93,18 +93,18 @@ base_tag_of() {
   git -C "$REPO" describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' "$1"
 }
 
-# The PR number at the end of a commit subject: "feat: x (#4, backport onto v0.1.16)" -> 4. Empty
-# without one; a PR mentioned earlier in the subject does not count.
-pr_number() {
+# The PR numbers at the end of a commit subject: "feat: x (#2, #6, backport onto v0.1.16)" -> "2 6".
+# Empty without one; a PR mentioned earlier in the subject does not count.
+pr_numbers() {
   git -C "$REPO" log -1 --format=%s "$1" |
-    sed -nE 's/.*\(#([0-9]+)(, backport onto [^)]+)?\)$/\1/p'
+    sed -nE 's/.*\((#[0-9]+(, #[0-9]+)*)(, backport onto [^)]+)?\)$/\1/p' | tr -d '#,'
 }
 
 # How a commit is named to a person: "#4", or its subject when it has no PR number.
 commit_label() {
-  local pr
-  pr=$(pr_number "$1")
-  if [ -n "$pr" ]; then echo "#$pr"; else git -C "$REPO" log -1 --format='"%s"' "$1"; fi
+  local prs
+  prs=$(pr_numbers "$1")
+  if [ -n "$prs" ]; then echo "#${prs// / #}"; else git -C "$REPO" log -1 --format='"%s"' "$1"; fi
 }
 
 # Reads "sha subject" lines and drops the fork's version commits: each release gets its own
@@ -139,7 +139,7 @@ commit_release_version() {
 # "(#4, backport onto $2)".
 backport_message() {
   git -C "$REPO" log -1 --format=%B "$1" |
-    sed -E "1s/backport onto v[0-9]+\.[0-9]+\.[0-9]+\)\$/backport onto $2)/; 1s/ \(#([0-9]+)\)\$/ (#\1, backport onto $2)/"
+    sed -E "1s/backport onto v[0-9]+\.[0-9]+\.[0-9]+\)\$/backport onto $2)/; 1s/ \((#[0-9]+(, #[0-9]+)*)\)\$/ (\1, backport onto $2)/"
 }
 
 # --- the staging worktree -------------------------------------------------------------------
@@ -285,10 +285,58 @@ pick_queue() {
 skipped_prs() {
   [ -s "$NEXT/skipped" ] || return 0
   local sha
-  while read -r sha _; do pr_number "$sha"; done <"$NEXT/skipped" | tr '\n' ' '
+  while read -r sha _; do pr_numbers "$sha"; done <"$NEXT/skipped" | tr '\n' ' '
+}
+
+# Replays the fork commits of range $1 onto commit $2 in memory and prints the code files each would
+# conflict in. A conflicting commit goes on with the fork's side, so the later ones are tried too.
+rehearse() {
+  local commit commits tree current out files status
+  current=$(git -C "$REPO" rev-parse "$2^{commit}") || return 1
+  commits=$(range_commits "$1") || return 1
+  for commit in $commits; do
+    local merge=(git -C "$REPO" merge-tree --write-tree --name-only --no-messages)
+    status=0
+    out=$("${merge[@]}" --merge-base "$commit^" "$current" "$commit") || status=$?
+    [ "$status" -le 1 ] || return 1
+    tree=${out%%$'\n'*}
+    if [ "$status" -eq 1 ]; then
+      files=$(sed 1d <<<"$out" | sort -u | grep -v "^$CATALOGS/" | sed 's/^/    /' || true)
+      if [ -n "$files" ]; then
+        git -C "$REPO" log -1 --format='  %s' "$commit"
+        echo "$files"
+      fi
+      out=$("${merge[@]}" -X theirs --merge-base "$commit^" "$current" "$commit") || true
+      tree=${out%%$'\n'*}
+    fi
+    current=$(git -C "$REPO" commit-tree "$tree" -p "$current" -m rehearsal) || return 1
+  done
 }
 
 # --- checks ---------------------------------------------------------------------------------
+
+# How often text $3 is in tree $1's file $2. A directory ($2 ends in /) counts whole, without tests
+# and the fork's own files.
+contract_uses() {
+  local options=()
+  [[ $2 == */ ]] && options=(-r --exclude='*.test.*' --exclude-dir=fork --exclude-dir=node_modules)
+  { grep -ohF "${options[@]}" -- "$3" "$1/$2" 2>/dev/null || true; } | wc -l
+}
+
+# The contract lines of tree $1 whose text is in more or fewer places than their count (the fifth
+# column) says. Upstream may use a thing in a new place that this fork's change does not reach yet;
+# that needs a look, not a stop. $2: PR numbers to leave out, separated by spaces.
+contract_counts() {
+  local contract="$1/fork/contract.tsv" skip=" ${2:-} " pr file needle what count uses
+  [ -f "$contract" ] || contract=$CONTRACT
+  while IFS=$'\t' read -r pr file needle what count; do
+    [[ $pr == '#'[0-9]* && $count =~ ^[0-9]+$ && $skip != *" ${pr#\#} "* ]] || continue
+    uses=$(contract_uses "$1" "$file" "$needle")
+    if [ "$uses" -ne "$count" ]; then
+      echo "  megnézendő: $pr $what: \"$needle\" $count helyett $uses helyen ($file)"
+    fi
+  done <"$contract"
+}
 
 # Checks the contract lines in tree $1, the tree's own fork/contract.tsv (a backport that moves an
 # integration point moves its line too), or the engine's where the tree has none. $2: PR numbers
@@ -298,11 +346,11 @@ contract_check() {
   local dir=$1 skip=" ${2:-} " only=" ${3:-} " pr file needle what broken=0
   local contract="$dir/fork/contract.tsv"
   [ -f "$contract" ] || contract=$CONTRACT
-  while IFS=$'\t' read -r pr file needle what; do
+  while IFS=$'\t' read -r pr file needle what _; do
     case "$pr" in '#'[0-9]*) ;; *) continue ;; esac
     [[ $skip == *" ${pr#\#} "* ]] && continue
     [ "$only" != "  " ] && [[ $only != *" ${pr#\#} "* ]] && continue
-    if ! grep -qF -- "$needle" "$dir/$file" 2>/dev/null; then
+    if [ "$(contract_uses "$dir" "$file" "$needle")" -eq 0 ]; then
       echo "  $pr $what: nincs meg ez a szöveg: \"$needle\" ($file)"
       broken=1
     fi
@@ -410,6 +458,7 @@ verify_staging() {
   typecheck_staging || failed=1
   say "Ellenőrzés: fork-szerződés…"
   contract_check "$STAGING_DIR" "$(skipped_prs)" | tee -a "$NEXT/run.log" || failed=1
+  contract_counts "$STAGING_DIR" "$(skipped_prs)" | tee -a "$NEXT/run.log"
   say "Ellenőrzés: a fork tesztjei…"
   mapfile -t tests < <(fork_test_files)
   run_tests "${tests[@]}" || failed=1
@@ -529,7 +578,7 @@ show_conflict() {
 # Checks a resolved commit before it is committed: no markers left in any changed file,
 # formatting, typecheck, the commit's contract lines and its own tests.
 check_resolved() {
-  local commit=$1 file pr marked=() unmerged changed tests
+  local commit=$1 file prs marked=() unmerged changed tests
   if [ -n "$(git -C "$STAGING_DIR" diff --name-only --diff-filter=U -- "$CATALOGS")" ]; then
     staging_git checkout HEAD -- "$CATALOGS" || return 1
   fi
@@ -553,10 +602,10 @@ check_resolved() {
   fi
   say "Typecheck…"
   typecheck_staging || return 1
-  pr=$(pr_number "$commit")
-  if [ -n "$pr" ]; then
-    say "Fork-szerződés (#$pr)…"
-    contract_check "$STAGING_DIR" "" "$pr" || return 1
+  prs=$(pr_numbers "$commit")
+  if [ -n "$prs" ]; then
+    say "Fork-szerződés ($(commit_label "$commit"))…"
+    contract_check "$STAGING_DIR" "" "$prs" || return 1
   fi
   mapfile -t tests < <(git -C "$REPO" diff-tree --no-commit-id --name-only -r "$commit" -- '*.test.ts' '*.test.tsx')
   if [ "${#tests[@]}" -gt 0 ]; then

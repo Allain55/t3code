@@ -73,7 +73,13 @@ ok '! r rev-parse -q --verify refs/tags/v0.1.2-nightly.20261218.1 >/dev/null'
 ok '! r rev-parse -q --verify refs/tags/v0.1.2 >/dev/null'
 ok 'newer_than v0.1.10 v0.1.9 && ! newer_than v0.1.1 v0.1.1'
 ok '[ "$(range_commits v0.1.0..origin/main | tr "\n" " ")" = "$CODE $CATALOG " ]'
-ok '[ "$(pr_number "$CODE")" = 1 ]'
+ok '[ "$(pr_numbers "$CODE")" = 1 ]'
+# A commit can carry a family of PRs that change the same upstream lines.
+FAMILY=$(r commit-tree "$CODE^{tree}" -m "feat: menu (#3, #7, #11, backport onto v0.1.0)")
+ok '[ "$(pr_numbers "$FAMILY")" = "3 7 11" ] && [ "$(commit_label "$FAMILY")" = "#3 #7 #11" ]'
+ok '[ "$(backport_message "$FAMILY" v0.1.1 | head -1)" = "feat: menu (#3, #7, #11, backport onto v0.1.1)" ]'
+FAMILY=$(r commit-tree "$CODE^{tree}" -m "feat: menu (#3, #7)")
+ok '[ "$(backport_message "$FAMILY" v0.1.1 | head -1)" = "feat: menu (#3, #7, backport onto v0.1.1)" ]'
 
 # GitHub Actions (strict): a code conflict stops the run and says where.
 ok 'staging_start v0.1.1'
@@ -133,9 +139,27 @@ printf '#7\tmoved.ts\tmoved here\tthe moved line\n' >"$WORK/tree/fork/contract.t
 ok 'contract_check "$WORK/tree" "" >/dev/null'
 printf '#7\tmoved.ts\tnot here\tthe lost line\n' >"$WORK/tree/fork/contract.tsv"
 ok '! contract_check "$WORK/tree" "" >/dev/null'
+# A line with a count speaks up when upstream uses the text in more or fewer places, and stops
+# nothing: a whole directory counts too, without tests and the fork's own files.
+mkdir -p "$WORK/tree/src/fork"
+printf 'use(a)\nuse(b)\n' >"$WORK/tree/src/a.ts"
+echo 'use(c)' | tee "$WORK/tree/src/a.test.ts" "$WORK/tree/src/fork/b.ts" >/dev/null
+printf '#7\tsrc/\tuse(\tevery use\t2\n' >"$WORK/tree/fork/contract.tsv"
+ok 'contract_check "$WORK/tree" "" && [ -z "$(contract_counts "$WORK/tree")" ]'
+echo 'use(d)' >"$WORK/tree/src/new.ts"
+ok 'contract_check "$WORK/tree" "" >/dev/null && [[ "$(contract_counts "$WORK/tree")" == *"every use"*"2 helyett 3"* ]]'
 # A tree without one (a backport before the fork's tools are picked) is checked against the engine's.
 mkdir -p "$WORK/bare"
 ok '[[ "$(contract_check "$WORK/bare" "")" == *"#1 "* ]]'
+
+# --- the rehearsal (t3-fork rehearse) -----------------------------------------------------------
+# Upstream changed the line the fork's code commit changes, and the catalog, which regenerates.
+CONFLICTS=$(rehearse "v0.1.0..$MAIN0" v0.1.1)
+ok '[[ "$CONFLICTS" == *"feat: code (#1)"*"code.ts"* && "$CONFLICTS" != *"en.json"* && "$CONFLICTS" != *"version"* ]]'
+ok 'CONFLICTS=$(rehearse "v0.1.0..$MAIN0" v0.1.0) && [ -z "$CONFLICTS" ]'
+# A rehearsal that could not run is no clean one.
+ok '! rehearse "no-such-tag..$MAIN0" v0.1.0 >/dev/null 2>&1'
+ok '[ -z "$(git -C "$REPO" status --porcelain)" ]'
 
 # --- typecheck logs ---------------------------------------------------------------------------
 # A package's check reads other packages' files under its own options. A file a checked package

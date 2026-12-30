@@ -3,32 +3,54 @@
 # "Customize thread…" like that). The backport (GitHub Actions and `t3-fork backport`) and `t3-fork contract`
 # check that every line's text is in its file. Columns are tab-separated:
 # PR number, file (from the repo root), exact text that must appear in it, what it wires up
-# (shown to the user, in Hungarian).
+# (shown to the user, in Hungarian), and optionally how many times the text appears. A directory
+# (ends in /) counts whole, without tests and fork/ directories. Another count stops nothing: the
+# release notes list it, as upstream may use the thing in a new place this fork does not reach yet.
 # A line of a PR left out of a partial update is not checked. Add lines with each new fork PR.
-#1	apps/web/src/components/Sidebar.tsx	canCustomize: supportsThreadAppearance	a sidebar menüje felkínálja a Customize thread… pontot
 #1	apps/web/src/components/Sidebar.tsx	<ThreadCustomizeHost />	a Customize ablak be van kötve
-#1	apps/web/src/components/threadActionMenu.logic.ts	id: "customize" as const	a menüépítőkben van Customize pont
-#1	apps/web/src/components/sidebar/SidebarThreadRow.tsx	<ThreadFavicon	a sor a szál saját ikonját rajzolja
+#1	apps/web/src/components/Sidebar.tsx	customizableThreadMenu({	a sidebar menüje felkínálja a Customize thread… pontot
+#1	apps/web/src/components/Sidebar.tsx	.contextMenu.show(	a szálmenün kívül csak a több szálas, a projekt- és a piszkozatmenü nyílik itt	3
+#1	apps/web/src/components/sidebar/SidebarThreadRow.tsx	project={iconProject}	a sor a szál saját ikonját rajzolja	3
+#1	apps/web/src/components/sidebar/SidebarThreadRow.tsx	project={props.project}	a sorban csak a tooltipek rajzolnak sima projektikont	2
+#1	apps/web/src/components/sidebar/SidebarThreadRow.tsx	threadAccentRowClassName(thread,	a sor felveszi a szál színét	2
+#1	apps/web/src/index.css	@import "./fork/fork.css";	a fork stílusai betöltődnek
 #1	packages/contracts/src/orchestrationV2ShellWire.ts	appearance: "keep"	a shell wire megtartja a szál megjelenését
+#1	packages/contracts/src/orchestrationV2.ts	appearance: ThreadAppearanceField	a szál és a shell sémája viszi a megjelenést	2
 #1	packages/contracts/src/orchestrationV2.ts	appearance: OrchestrationV2ThreadShell.fields.appearance	a shell patch-ek viszik a megjelenést
+#1	packages/contracts/src/orchestrationV2.ts	appearance: ThreadAppearanceUpdateField	a parancs módosíthatja a megjelenést
+#1	apps/server/src/orchestration-v2/Orchestrator.ts	withThreadAppearance(thread, command)	a szerver menti a megjelenést
+#1	apps/server/src/orchestration-v2/Orchestrator.ts	isAppearanceOnlyUpdate(command)	a színváltás nem számít aktivitásnak
+#1	apps/server/src/orchestration-v2/ProjectionStore.ts	thread.appearance }	a szerver kiadja a megjelenést	2
+#1	packages/client-runtime/src/state/models.ts	appearance: thread.appearance	a kliens átveszi a megjelenést
+#3	apps/web/src/contextMenuFallback.ts	panels.settle(result)	a webes menü nyitva marad a panelnek
+#7	apps/web/src/contextMenuFallback.ts	panels.addItem(button, item, level)	a Customize rámutatásra nyílik
+#7	apps/web/src/components/ThreadHoverCard.tsx	useThreadCustomizeOpen()	a szál kártyája nem takarja a Customize panelt
+#11	apps/web/src/fork/customizeThreadMenu.ts	await showContextMenuFallback(withCustomize	a desktop appban is az app saját menüje jön, így a Customize rámutatásra nyílik
 #2	apps/web/src/components/Sidebar.tsx	orderSidebarRowKeys(	az ugrások a kirajzolt, legújabb-alul sorrendet követik
-#2	apps/web/src/components/Sidebar.tsx	activeOrderReversed: activeNewestLast	a ráhúzás a tükrözött sorrendre számol
-#3	apps/web/src/components/Sidebar.tsx	customizeBesideMenu	széles képernyőn a Customize a menü mellett nyílik
-#3	apps/web/src/contextMenuFallback.ts	keepsMenuOpen	a webes menü nyitva marad a panelnek
-#4	packages/client-runtime/src/state/threadShell.ts	workingSideChats: working	a dolgozó side chatek felkerülnek a szülő szálra
-#4	packages/client-runtime/src/state/models.ts	threadOwnRunFailed(thread)	a side chatek miatt a szál csatlakozott és dolgozó marad
-#4	packages/client-runtime/src/state/threadListV2.ts	showsWorkingSideChats(thread)	a mappa pöttye követi a side chateket
-#4	apps/web/src/components/sidebar/SidebarThreadRow.tsx	showsWorkingSideChats(thread)	a sor mutatja a side chateket
-#5	apps/web/src/appInit.tsx	startHostBrowserLinks	az app-ablak linkjei az alapértelmezett böngészőbe mennek
+#2	apps/web/src/components/Sidebar.tsx	placeDraftRow(items, activeListing, draftsEnd)	a piszkozatok az Active alá kerülnek
+#6	apps/web/src/components/Sidebar.tsx	listActiveThreads(partition.activeThreads	az új szálak alulra kerülnek
+#6	apps/web/src/components/Sidebar.tsx	planThreadDrop(planSidebarThreadDrop, activeListing	a ráhúzás a legújabb-alul sorrendre számol
+#4	packages/client-runtime/src/state/threadShell.ts	createSideChatRollup({	a dolgozó side chatek felkerülnek a szülő szálra
+#4	packages/client-runtime/src/state/threadShell.ts	sameWorkingSideChats(	a szülő sora frissül a side chatekkel
+#4	packages/client-runtime/src/state/models.ts	sideChatsKeepWorking(thread)	a side chatek miatt a szál követi a kapcsolatot
+#4	packages/client-runtime/src/state/threadInbox.ts	sideChatsKeepWorking(thread)	a side chatek miatt a szál dolgozó marad
+#4	packages/client-runtime/src/state/threadListLayout.ts	showsSideChatsInFolderDot(thread, status)	a mappa pöttye követi a side chateket
+#4	apps/web/src/components/sidebar/SidebarThreadGroup.tsx	withGroupSideChatStatus(	az összecsukott csoport fejléce is mutatja a side chatet
+#4	apps/web/src/components/sidebar/SidebarThreadRow.tsx	withSideChatStatus(gt, thread, topStatus)	a sor állapota mutatja a side chateket
+#4	apps/web/src/components/sidebar/SidebarThreadRow.tsx	<SideChatsBadge	a side chatek jelvénye a sorban	3
+#4	apps/web/src/	resolveThreadStatusPresentation(	a szálállapot kirajzolási helyei (sor, csoportfejléc)	3
+#4	apps/web/src/	resolveThreadStatusPill(	a parancspaletta állapotjelzője	2
+#4	apps/web/src/components/ThreadStatusIndicators.tsx	withSideChatPill(thread, ownStatus)	a parancspaletta mutatja a side chateket
+#5	apps/web/src/appInit.tsx	startHostBrowserLinks()	az app-ablak linkjei az alapértelmezett böngészőbe mennek
 #5	apps/web/src/localApi.ts	openWebUrlOnHost(url)	az openExternal előbb a szervert próbálja
-#5	apps/server/src/ws.ts	[WS_METHODS.shellOpenUrl]	a szerver megnyitja a linkeket
-#6	apps/web/src/components/Sidebar.tsx	sortActiveForNewestLast(partition.activeThreads)	az új szálak alulra kerülnek
-#6	apps/web/src/components/Sidebar.tsx	activeNewestLast: newestLastMoves	a ráhúzás a legújabb-alul tervezőt használja
-#7	apps/web/src/components/Sidebar.tsx	previewThreadCustomizeFromNextMenu(threadRef	a Customize rámutatásra nyílik
+#5	apps/web/src/components/settings/	keepInThisBrowser(	a webes bejelentkezés ebben a böngészőben marad	2
+#5	apps/server/src/ws.ts	...forkHandlers	a szerver kiszolgálja a fork RPC-it (linkek, jegyzetek)
+#5	packages/contracts/src/rpc.ts	...FORK_RPCS	a fork RPC-i benne vannak a protokollban
 #8	apps/server/src/orchestration-v2/threadHistoryPaging.ts	...THREAD_HISTORY_BUDGET	a szálak a legutóbbi 8 prompttal nyílnak
 #9	apps/web/src/components/chat/MessagesTimeline.tsx	useCopyOnSelect(	az idővonalon kijelölt szöveg felengedéskor másolódik
-#10	apps/web/src/components/chat/MessagesTimeline.tsx	onAddToNotes={addToNotes}	a kijelölés eszköztára felkínálja az Add to notes-t
-#10	apps/web/src/components/chat/ThreadDetailsPanel.tsx	ThreadDetailsNotes	a részletek kártyán ott a Notes
-#10	apps/server/src/server.ts	ThreadNotes.layer	a szerver biztosítja a jegyzeteket
-#10	apps/server/src/ws.ts	[WS_METHODS.threadNotesWrite]	a jegyzet RPC-k ki vannak szolgálva
+#10	apps/web/src/components/chat/AssistantSelectionToolbar.tsx	onAddToNotes={onAddToNotes && addToNotes}	a kijelölés eszköztára felkínálja az Add to notes-t
+#10	apps/web/src/components/chat/AssistantSelectionMenu.tsx	<AddToNotesButton	a kijelölés menüjében ott az Add to notes gomb
+#10	apps/web/src/	<AssistantSelectionMenu	a kijelölés menüjének helyei (Markdown-válasz; a HTML-válaszban nincs Add to notes)	2
+#10	apps/web/src/components/chat/ThreadDetailsPanel.tsx	? notesSection : null	a részletek kártyán ott a Notes
+#10	apps/server/src/server.ts	ForkServices.layer	a szerver biztosítja a fork szolgáltatásait
 #10	packages/contracts/src/environment.ts	threadNotes: Schema.optionalKey(Schema.Boolean)	a szerver jelzi, hogy tud jegyzetet
