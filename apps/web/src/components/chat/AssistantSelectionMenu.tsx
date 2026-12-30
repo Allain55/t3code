@@ -1,4 +1,5 @@
 import { useGT } from "gt-react";
+import { AddToNotesButton } from "../../fork/AddToNotesButton";
 import { MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
 import { Button } from "../ui/button";
 import { use, type ComponentPropsWithRef, type MouseEventHandler, type Ref } from "react";
@@ -14,6 +15,7 @@ export function AssistantSelectionMenu({
   onCite,
   onAskInSideChat,
   onRead,
+  onAddToNotes,
   dismiss,
 }: Pick<ComponentPropsWithRef<"div">, "ref" | "className" | "onBlur" | "onKeyUp"> & {
   citeButtonRef?: Ref<HTMLButtonElement>;
@@ -21,6 +23,7 @@ export function AssistantSelectionMenu({
   onCite: MouseEventHandler<HTMLButtonElement> | undefined;
   onAskInSideChat: (() => void) | undefined;
   onRead?: (() => void) | undefined;
+  onAddToNotes?: (() => void) | undefined;
   dismiss: () => void;
 }) {
   const hiddenThread = use(HiddenThreadContext);
@@ -78,6 +81,7 @@ export function AssistantSelectionMenu({
           {gt`Read from here`}
         </Button>
       ) : null}
+      {onAddToNotes ? <AddToNotesButton onClick={onAddToNotes} /> : null}
     </div>
   );
 }

@@ -4,11 +4,19 @@ import * as Rpc from "effect/rpc/Rpc";
 import { EnvironmentAuthorizationError } from "../auth.ts";
 import { TrimmedNonEmptyString } from "../baseSchemas.ts";
 import { ExternalLauncherError } from "../editor.ts";
+import {
+  ThreadNoteError,
+  ThreadNoteReadInput,
+  ThreadNoteReadResult,
+  ThreadNoteWriteInput,
+} from "./threadNotes.ts";
 
 // The RPCs this fork adds. rpc.ts spreads both constants into WS_METHODS and WsRpcGroup.
 
 export const FORK_WS_METHODS = {
   shellOpenUrl: "shell.openUrl",
+  threadNotesRead: "threadNotes.read",
+  threadNotesWrite: "threadNotes.write",
 } as const;
 
 const isWebUrl = (url: string) => {
@@ -34,4 +42,15 @@ const WsShellOpenUrlRpc = Rpc.make(FORK_WS_METHODS.shellOpenUrl, {
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
 });
 
-export const FORK_RPCS = [WsShellOpenUrlRpc] as const;
+const WsThreadNotesReadRpc = Rpc.make(FORK_WS_METHODS.threadNotesRead, {
+  payload: ThreadNoteReadInput,
+  success: ThreadNoteReadResult,
+  error: Schema.Union([ThreadNoteError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadNotesWriteRpc = Rpc.make(FORK_WS_METHODS.threadNotesWrite, {
+  payload: ThreadNoteWriteInput,
+  error: Schema.Union([ThreadNoteError, EnvironmentAuthorizationError]),
+});
+
+export const FORK_RPCS = [WsShellOpenUrlRpc, WsThreadNotesReadRpc, WsThreadNotesWriteRpc] as const;

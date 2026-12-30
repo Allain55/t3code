@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useAddSelectionToThreadNotes } from "./addSelectionToThreadNotes";
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   type AssistantCitation,
@@ -57,6 +58,7 @@ export function AssistantSelectionToolbar({
     readonly read: (messageId: MessageId, node: Node, offset: number) => void;
   };
 }) {
+  const onAddToNotes = useAddSelectionToThreadNotes(threadRef ?? null);
   const [selection, setSelection] = useState<{
     citation: AssistantCitation;
     placement: Pick<
@@ -254,7 +256,12 @@ export function AssistantSelectionToolbar({
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
-  if (!onCite && !onAskInSideChat && !readable) return null;
+  const addToNotes = () => {
+    onAddToNotes?.(selection.citation.text);
+    view.getSelection()?.removeAllRanges();
+    dismiss();
+  };
+  if (!onCite && !onAskInSideChat && !readable && !onAddToNotes) return null;
   return createPortal(
     <AssistantSelectionMenu
       ref={toolbarRef}
@@ -263,6 +270,7 @@ export function AssistantSelectionToolbar({
       onCite={onCite && cite}
       onAskInSideChat={onAskInSideChat && askInSideChat}
       onRead={readable ? read : undefined}
+      onAddToNotes={onAddToNotes && addToNotes}
       dismiss={dismiss}
     />,
     portalContainer ?? document.body,
