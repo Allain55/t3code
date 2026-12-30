@@ -12,6 +12,7 @@ import {
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "@t3tools/shared/turnFoldReplies";
+import { THREAD_HISTORY_BUDGET } from "./threadHistoryBudget.ts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
@@ -29,6 +30,7 @@ export const THREAD_HISTORY_PAGE_POLICY = {
   maxTurnItems: 500,
   maxEncodedBytes: 1_048_576,
   trimUnmatchedTurn: true,
+  ...THREAD_HISTORY_BUDGET,
 } as const;
 
 export const THREAD_HISTORY_INLINE_WORK_ITEM_LIMIT = 150;
